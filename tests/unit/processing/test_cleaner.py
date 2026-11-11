@@ -73,3 +73,31 @@ def test_strips_report_type_from_header(cfg: CleanerConfig, raw: str) -> None:
 def test_keeps_ua_mentioned_in_remarks(cfg: CleanerConfig) -> None:
     out = clean_text("MZZ UA /OV MZZ/TM 0109/RM PILOT SAID UA FLT OK", cfg)
     assert out.endswith("/rm pilot said ua flt ok")
+
+
+def test_strips_tb_glued_at_end_of_report(cfg: CleanerConfig) -> None:
+    out = clean_text(
+        "LOZ UA /OV LOZ360020/TM 2349/FL340/TP B738/TB CONS LGT CHOP OCNL MOD CHOP", cfg
+    )
+    assert "/tb" not in out
+    assert "chop" not in out
+    assert "b738" in out
+
+
+def test_strips_doubled_tb_tag(cfg: CleanerConfig) -> None:
+    out = clean_text("BNA UA /OV BNA330030/TM 1411/FL130/TP E170/TB /TB MOD 130-080 DURD", cfg)
+    assert "/tb" not in out
+    assert "mod" not in out
+    assert "e170" in out
+
+
+def test_remarks_severity_words_stripped_when_not_preserved() -> None:
+    cfg = CleanerConfig(preserve_remarks_tb_mentions=False)
+    out = clean_text("UA /OV SFO/TP B738/TB LGT/RM LIGHT TURB, MOSTLY SMOOTH OCNL CHOP ZME", cfg)
+    assert out == "/ov sfo/tp b738 /rm , mostly zme"
+
+
+def test_severity_words_outside_remarks_are_untouched() -> None:
+    cfg = CleanerConfig(preserve_remarks_tb_mentions=False)
+    out = clean_text("UA /OV MOD 090020/TP B738/RM SMOOTH", cfg)
+    assert out == "/ov mod 090020/tp b738/rm"
