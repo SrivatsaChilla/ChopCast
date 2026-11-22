@@ -53,9 +53,9 @@
     return rings;
   }
 
-  // Centre on the data and zoom so the farthest point still fits.
+  // Point the camera at the middle of the data; zoom is fitted on screen later.
   function initialView(points) {
-    if (!points.length) return { lat: 25, lon: 0, zoom: 1 };
+    if (!points.length) return { lat: 25, lon: 0, tilt: DEFAULT_TILT_DEG };
     var sx = 0, sy = 0, sz = 0;
     points.forEach(function (f) {
       var lat = f.geometry.coordinates[1] * DEG, lon = f.geometry.coordinates[0] * DEG;
@@ -63,18 +63,11 @@
       sy += Math.cos(lat) * Math.sin(lon);
       sz += Math.sin(lat);
     });
-    var view = {
+    return {
       lat: Math.atan2(sz, Math.hypot(sx, sy)) / DEG,
-      lon: Math.atan2(sy, sx) / DEG
+      lon: Math.atan2(sy, sx) / DEG,
+      tilt: DEFAULT_TILT_DEG
     };
-    var far = 0;
-    points.forEach(function (f) {
-      var p = project(f.geometry.coordinates[1], f.geometry.coordinates[0], 1, view);
-      far = Math.max(far, p.z < 0 ? 1 : Math.hypot(p.x, p.y));
-    });
-    view.zoom = clamp(0.85 / Math.max(far, 0.12), MIN_ZOOM, 6);
-    view.tilt = DEFAULT_TILT_DEG;
-    return view;
   }
 
   window.addEventListener("DOMContentLoaded", function () {
@@ -92,6 +85,8 @@
     var view = { lat: 25, lon: 0, zoom: 1, tilt: DEFAULT_TILT_DEG };
     var cam = { lat: 25, lon: 0 };
     var focus = { x: 0, y: 0 };
+    var offset = { x: 0, y: 0 };  // shifts the screen centre from view.lat/lon to the data's middle
+    var needsFit = false;
     var rings = [];
     var points = [];
     var drawn = [];  // screen positions of visible points, for picking
@@ -111,7 +106,31 @@
 
     function toScreen(p) {
       var r = radiusPx();
-      return { x: size.w / 2 + (p.x - focus.x) * r, y: size.h / 2 - (p.y - focus.y) * r };
+      return {
+        x: size.w / 2 + (p.x - focus.x - offset.x) * r,
+        y: size.h / 2 - (p.y - focus.y - offset.y) * r
+      };
+    }
+
+    // Centre the points as the tilted camera actually sees them, and zoom so
+    // they fill most of the frame (tilting squashes them toward the horizon).
+    function fitToData() {
+      needsFit = false;
+      var minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
+      points.forEach(function (f) {
+        var lat = f.geometry.coordinates[1], lon = f.geometry.coordinates[0];
+        [1, lift(f.properties && f.properties.altitude)].forEach(function (r) {
+          var p = project(lat, lon, r, cam);
+          if (occluded(p)) return;
+          minX = Math.min(minX, p.x); maxX = Math.max(maxX, p.x);
+          minY = Math.min(minY, p.y); maxY = Math.max(maxY, p.y);
+        });
+      });
+      if (minX === Infinity) { offset = { x: 0, y: 0 }; return; }
+      var base = Math.min(size.w, size.h) / 2 * 0.9;
+      var spanX = Math.max(maxX - minX, 0.02), spanY = Math.max(maxY - minY, 0.02);
+      view.zoom = clamp(Math.min(0.8 * size.w / (spanX * base), 0.8 * size.h / (spanY * base)), MIN_ZOOM, 8);
+      offset = { x: (minX + maxX) / 2 - focus.x, y: (minY + maxY) / 2 - focus.y };
     }
 
     function traceRing(ring) {
@@ -150,6 +169,7 @@
     function draw() {
       queued = false;
       updateCamera();
+      if (needsFit && size.w) fitToData();
       var w = size.w, h = size.h, r = radiusPx();
       var c = toScreen({ x: 0, y: 0 });  // the globe's centre on screen
       ctx.setTransform(size.dpr, 0, 0, size.dpr, 0, 0);
@@ -330,7 +350,8 @@
       if (!window.ChopcastMap || !window.ChopcastMap.points) return;
       points = window.ChopcastMap.points;
       var start = initialView(points);
-      view.lat = start.lat; view.lon = start.lon; view.zoom = start.zoom; view.tilt = start.tilt || DEFAULT_TILT_DEG;
+      view.lat = start.lat; view.lon = start.lon; view.tilt = start.tilt;
+      needsFit = true;
       redraw();
     }
     document.addEventListener("chopcast:map-points", takePoints);

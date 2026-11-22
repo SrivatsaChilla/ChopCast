@@ -62,38 +62,84 @@
       return window.L.layerGroup();
     }
 
+    var TITLES = {
+      None: "No turbulence",
+      Light: "Light turbulence",
+      Moderate: "Moderate turbulence",
+      Severe: "Severe turbulence",
+      Unlabelled: "Turbulence not reported"
+    };
+    // Pilot shorthand spelled out, so "CONS LGT OCNL MOD" reads as words.
+    var WORDS = {
+      NEG: "none", SMTH: "smooth", SMOOTH: "smooth", LGT: "light", LT: "light",
+      MOD: "moderate", MDT: "moderate", SEV: "severe", EXTM: "extreme", EXTRM: "extreme",
+      CONS: "constant", CONT: "continuous", OCNL: "occasional", INTMT: "intermittent",
+      CHOP: "chop", TURB: "turbulence", CAT: "clear-air turbulence"
+    };
+
+    function pilotSaid(raw) {
+      var m = /\/TB\s*([^/]*)/i.exec(String(raw || ""));
+      if (!m || !m[1].trim()) return null;
+      var text = m[1].trim().split(/(\s+|-)/).map(function (w) {
+        return WORDS[w.toUpperCase()] || w.toLowerCase();
+      }).join("");
+      return text.charAt(0).toUpperCase() + text.slice(1);
+    }
+
+    function when(iso) {
+      var d = new Date(iso);
+      if (!iso || isNaN(d.getTime())) return iso || null;
+      return d.toLocaleString("en-US", {
+        month: "short", day: "numeric", hour: "2-digit", minute: "2-digit", hour12: false, timeZone: "UTC"
+      }) + " UTC";
+    }
+
+    function where(coords) {
+      var lon = coords[0], lat = coords[1];
+      return Math.abs(lat).toFixed(2) + "\u00b0 " + (lat >= 0 ? "N" : "S") + ", " +
+        Math.abs(lon).toFixed(2) + "\u00b0 " + (lon >= 0 ? "E" : "W");
+    }
+
     function popup(feature) {
       var props = feature.properties || {};
+      var cls = labelFor(props, layerName);
       var wrap = document.createElement("div");
+      wrap.className = "popup";
+
       var title = document.createElement("div");
       title.className = "popup-title";
-      var link = document.createElement("a");
-      link.href = "/data/reports/" + encodeURIComponent(props.hash || "");
-      link.textContent = (props.hash || "").slice(0, 12) + "…";
-      title.appendChild(link);
+      var dot = document.createElement("span");
+      dot.className = "legend-dot";
+      dot.style.background = config.colors[cls] || config.colors.Unlabelled;
+      title.appendChild(dot);
+      title.appendChild(document.createTextNode(TITLES[cls] || cls));
       wrap.appendChild(title);
 
-      var meta = document.createElement("div");
-      meta.className = "popup-meta";
-      meta.textContent = [props.obs_time, props.altitude ? props.altitude + " ft" : null,
-        props.aircraft, props.report_type].filter(Boolean).join(" · ");
-      wrap.appendChild(meta);
+      var rows = document.createElement("dl");
+      rows.className = "popup-rows";
+      [
+        ["Altitude", props.altitude ? Number(props.altitude).toLocaleString("en-US") + " ft" : null],
+        ["Aircraft", props.aircraft],
+        ["Time", when(props.obs_time)],
+        ["Location", where(feature.geometry.coordinates)],
+        ["Pilot said", pilotSaid(props.raw_text)],
+        ["Note", /urgent/i.test(props.report_type || "") ? "Urgent pilot report" : null]
+      ].forEach(function (row) {
+        if (!row[1]) return;
+        var dt = document.createElement("dt");
+        dt.textContent = row[0];
+        var dd = document.createElement("dd");
+        dd.textContent = row[1];
+        rows.appendChild(dt);
+        rows.appendChild(dd);
+      });
+      wrap.appendChild(rows);
 
-      var labels = document.createElement("div");
-      labels.className = "popup-meta";
-      var cls = labelFor(props, layerName);
-      labels.textContent = "Class: " + cls +
-        (props.label_primary ? " · primary " + props.label_primary : "") +
-        (props.label_secondary ? " · secondary " + props.label_secondary : "") +
-        (props.suspicious ? " · suspicious 0,0" : "");
-      wrap.appendChild(labels);
-
-      if (props.raw_text) {
-        var text = document.createElement("div");
-        text.className = "popup-text";
-        text.textContent = props.raw_text;
-        wrap.appendChild(text);
-      }
+      var link = document.createElement("a");
+      link.className = "popup-link";
+      link.href = "/data/reports/" + encodeURIComponent(props.hash || "");
+      link.textContent = "Full report \u2192";
+      wrap.appendChild(link);
       return wrap;
     }
 
