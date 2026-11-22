@@ -5,7 +5,22 @@
 <div class="page-actions">
   <a href="{% url 'pipeline:reports' %}">← Reports</a>
   <a class="button ghost" href="{% url 'geo:maps' %}?q={{ row.hash }}">Show on map</a>
+  <button type="button" class="button ghost" data-share-url="{{ share_url }}" data-share-text="{{ summary.share_text }}">Share</button>
+  {% if allow_downloads %}
+  <a class="button ghost" href="?download=json" download>Download JSON</a>
+  <a class="button ghost" href="?download=csv" download>Download CSV</a>
+  {% endif %}
 </div>
+
+<section class="section report-summary panel">
+  <h2 class="report-title"><span class="legend-dot" style="background: {{ severity_color }}"></span>{{ summary.title }}</h2>
+  <dl class="facts report-facts">
+    {% for label, value in summary.facts %}<dt>{{ label }}</dt><dd>{{ value }}</dd>{% endfor %}
+  </dl>
+</section>
+
+<details class="tech-details">
+<summary>Technical details <span class="muted">— hash, stored codes, original text, raw JSON</span></summary>
 
 <section class="section">
   <div class="section-head">
@@ -62,5 +77,6 @@
     {% include "partials/empty_state.html" with title="No raw JSON" message="The raw_json column is empty." %}
   {% endif %}
 </section>
+</details>
 {% endwith %}
 {% endblock %}

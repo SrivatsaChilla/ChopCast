@@ -2,6 +2,9 @@
 
 from __future__ import annotations
 
+import csv
+import io
+import json
 import logging
 from pathlib import Path
 
@@ -13,6 +16,8 @@ from adapters.evaluation import class_rows, confusion, numeric_metrics
 from adapters.reports import SORT_COLUMNS, ReportFilters
 from adapters.schema_probe import schema_diff
 from adapters.types import SourceState
+from apps.geo.views import SEVERITY_COLORS
+from apps.pipeline.report_summary import export_record, raw_json_value, summarize
 from apps.core.params import (
     get_date,
     get_float,
@@ -134,15 +139,44 @@ def report_detail(request: HttpRequest, report_hash: str) -> HttpResponse:
             },
             status=404,
         )
+    rules = _safe(adapter.labels.rules)
+    download = get_str(request.GET, "download", "", allowed={"", "json", "csv"})
+    if download:
+        return _report_download(result.data, rules, download, adapter.settings.allow_downloads)
+    summary = summarize(result.data.row, rules)
     return render(
         request,
         "pipeline/report_detail.html",
         {
-            "page_title": f"Report {report_hash[:12]}",
+            "page_title": f"{summary['title']} report",
             "detail": result.data,
             "status": result.status,
+            "summary": summary,
+            "severity_color": SEVERITY_COLORS.get(summary["severity"], SEVERITY_COLORS["Unlabelled"]),
+            "share_url": request.build_absolute_uri(request.path),
+            "allow_downloads": adapter.settings.allow_downloads,
         },
     )
+
+
+def _report_download(detail, rules, fmt: str, allowed: bool) -> HttpResponse:
+    if not allowed:
+        return HttpResponse("Downloads are disabled.", status=403, content_type="text/plain")
+    record = export_record(detail, rules)
+    if fmt == "json":
+        body = json.dumps({**record, "raw_json": raw_json_value(detail)}, indent=2, ensure_ascii=False)
+        content_type = "application/json; charset=utf-8"
+    else:
+        buffer = io.StringIO()
+        writer = csv.DictWriter(buffer, fieldnames=list(record))
+        writer.writeheader()
+        writer.writerow(record)
+        body = buffer.getvalue()
+        content_type = "text/csv; charset=utf-8"
+    response = HttpResponse(body, content_type=content_type)
+    response["Content-Disposition"] = f'attachment; filename="report-{detail.row.hash[:12]}.{fmt}"'
+    response["Cache-Control"] = "no-store"
+    return response
 
 
 # ----------------------------------------------------------------------

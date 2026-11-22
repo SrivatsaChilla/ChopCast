@@ -91,6 +91,19 @@
       });
     });
 
+    // Share: the system share sheet where the browser has one, otherwise copy summary + link.
+    document.querySelectorAll("[data-share-url]").forEach(function (button) {
+      button.addEventListener("click", function () {
+        var url = button.getAttribute("data-share-url");
+        var text = button.getAttribute("data-share-text") || "";
+        var copy = function () { copyText(text ? text + "\n" + url : url, button); };
+        if (!navigator.share) { copy(); return; }
+        navigator.share({ title: document.title, text: text, url: url }).catch(function (error) {
+          if (!error || error.name !== "AbortError") copy();  // cancelling the sheet is not a failure
+        });
+      });
+    });
+
     // Date and altitude presets on the map filter form.
     var from = document.getElementById("date-from");
     var to = document.getElementById("date-to");

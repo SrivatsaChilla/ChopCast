@@ -220,6 +220,14 @@ code, .mono { font-family: var(--mono); }
 .facts dt { color: var(--muted); font-size: .8rem; }
 .facts dd { margin: 0; overflow-wrap: anywhere; }
 .panel.facts { padding: 14px; }
+.report-summary { padding: 18px 20px; }
+.report-title { display: flex; align-items: center; gap: 10px; margin: 0 0 14px; font-size: 1.35rem; }
+.report-title .legend-dot { width: 14px; height: 14px; }
+.report-facts { font-size: 1rem; gap: 9px 16px; grid-template-columns: minmax(110px, 160px) 1fr; }
+.report-facts dt { font-size: .9rem; }
+.tech-details { margin-top: 8px; }
+.tech-details > summary { cursor: pointer; padding: 10px 0; font-weight: 600; }
+.tech-details[open] > summary { margin-bottom: 8px; }
 
 .stage-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 10px; }
 .stage-card {
