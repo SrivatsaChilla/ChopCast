@@ -62,11 +62,12 @@
         {% for value in report_types %}<option value="{{ value }}"{% if filters.report_type == value %} selected{% endif %}>{{ value }}</option>{% endfor %}
       </select>
     </label>
+    <input type="hidden" name="view" id="map-view" value="{{ map_view|default:'3d' }}">
     <label class="grow">Text<input type="search" name="q" value="{{ filters.q }}" placeholder="raw text or hash"></label>
     <div class="filter-actions">
       <button type="submit" class="button">Apply</button>
       <a class="button ghost" href="{% url 'geo:maps' %}">Reset</a>
-      <button type="button" class="button ghost" id="filter-view">Filter to current view</button>
+      <button type="button" class="button ghost" id="filter-view"{% if map_view != "2d" %} hidden{% endif %}>Filter to current view</button>
     </div>
     <span class="filter-note" id="map-status" aria-live="polite"></span>
   </form>
@@ -78,7 +79,16 @@
 
 <div class="map-layout">
   <section class="map-panel">
-    <div id="map" class="map" role="application" aria-label="Interactive turbulence map. A points table follows below."></div>
+    <div class="view-toggle" role="group" aria-label="Map view">
+      <button type="button" class="button ghost small" data-view="3d" aria-pressed="{% if map_view != '2d' %}true{% else %}false{% endif %}">3D globe</button>
+      <button type="button" class="button ghost small" data-view="2d" aria-pressed="{% if map_view == '2d' %}true{% else %}false{% endif %}">2D map</button>
+    </div>
+    <div id="globe" class="map globe"{% if map_view == "2d" %} hidden{% endif %}>
+      <canvas tabindex="0" role="img" aria-label="3D globe of turbulence reports. Drag or use arrow keys to rotate, Shift+drag or Page Up/Down to tilt, scroll or plus/minus to zoom. A points table follows below."></canvas>
+      <div class="globe-popup" hidden></div>
+    </div>
+    <div id="map" class="map" role="application" aria-label="Interactive turbulence map. A points table follows below."{% if map_view != "2d" %} hidden{% endif %}></div>
+    <p class="muted small" id="globe-hint"{% if map_view == "2d" %} hidden{% endif %}>Drag to rotate, Shift+drag to tilt, scroll to zoom, click a point for details. Each report floats at its altitude above the surface, exaggerated so flight levels are visible.</p>
     <p class="muted small">Markers use the same severity colours as the pipeline map. The basemap is a vendored Natural Earth outline; no tile requests are made unless a tile URL is configured.</p>
   </section>
 
@@ -98,7 +108,7 @@
       <label class="check"><input type="checkbox" id="show-markers" checked> Markers</label>
       <label class="check"><input type="checkbox" id="show-clusters"> Clusters</label>
       <label class="check"><input type="checkbox" id="show-heat"> Heatmap</label>
-      <p class="muted small">Clusters are used automatically above 500 points when markers are enabled.</p>
+      <p class="muted small">Clusters are used automatically above 500 points when markers are enabled. Clusters and heatmap apply to the 2D map only.</p>
     </div>
     <div class="panel">
       <div class="section-head compact"><h3>Generated files</h3><a href="{% url 'geo:map_files' %}">Browse</a></div>
@@ -146,4 +156,5 @@
 <script src="{% static 'vendor/leaflet-markercluster/1.5.3/leaflet.markercluster.js' %}" defer></script>
 <script src="{% static 'vendor/leaflet-heat/0.2.0/leaflet-heat.js' %}" defer></script>
 <script src="{% static 'js/map.js' %}" defer></script>
+<script src="{% static 'js/map3d.js' %}" defer></script>
 {% endblock %}

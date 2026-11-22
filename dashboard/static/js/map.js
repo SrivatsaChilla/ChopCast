@@ -133,6 +133,24 @@
       }
     }
 
+    function fitToPoints() {
+      if (!points.length) return;
+      var bounds = window.L.latLngBounds(points.map(function (feature) {
+        return [feature.geometry.coordinates[1], feature.geometry.coordinates[0]];
+      }));
+      map.fitBounds(bounds.pad(0.15), { maxZoom: 7 });
+    }
+
+    // Shared with map3d.js so both views use one fetch and one popup.
+    window.ChopcastMap = {
+      config: config,
+      points: null,
+      labelFor: function (props) { return labelFor(props, layerName); },
+      popup: popup,
+      // Leaflet measures its container on init; when it started hidden, re-measure on show.
+      show2d: function () { map.invalidateSize(); fitToPoints(); }
+    };
+
     function updateStatus(meta) {
       if (!status) return;
       var parts = [];
@@ -153,12 +171,9 @@
         layerName = (data.meta && data.meta.filters && data.meta.filters.label_layer) || "combined";
         render();
         updateStatus(data.meta || {});
-        if (points.length) {
-          var bounds = window.L.latLngBounds(points.map(function (feature) {
-            return [feature.geometry.coordinates[1], feature.geometry.coordinates[0]];
-          }));
-          map.fitBounds(bounds.pad(0.15), { maxZoom: 7 });
-        }
+        fitToPoints();
+        window.ChopcastMap.points = points;
+        document.dispatchEvent(new CustomEvent("chopcast:map-points"));
       })
       .catch(function (error) {
         if (status) status.textContent = "Could not load map points: " + error.message;

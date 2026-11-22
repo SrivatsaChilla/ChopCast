@@ -121,6 +121,7 @@ def maps(request: HttpRequest) -> HttpResponse:
             "data": data,
             "data_url": data_url,
             "map_config": map_config,
+            "map_view": get_str(request.GET, "view", "3d", allowed={"2d", "3d"}),
             "map_max_points": adapter.settings.map_max_points,
             "tile_url": adapter.settings.tile_url,
             "map_files": files,
