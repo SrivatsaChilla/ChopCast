@@ -215,7 +215,8 @@
       });
       items.sort(function (a, b) { return a.top.z - b.top.z; });  // far first
       items.forEach(function (it) {
-        var color = config.colors[window.ChopcastMap.labelFor(it.f.properties || {})] || config.colors.Unlabelled;
+        var color = window.ChopcastMap.colorFor(it.f.properties || {});
+        if (!color) return;
         var t = toScreen(it.top);
         var depth = clamp(0.45 + 0.55 * it.top.z, 0.35, 1);
         if (it.base.z >= 0) {  // stalk from the ground up to the report's altitude
@@ -321,8 +322,10 @@
       if (handled) { e.preventDefault(); redraw(); }
     });
 
-    var markersToggle = document.getElementById("show-markers");
-    if (markersToggle) markersToggle.addEventListener("change", redraw);
+    ["show-markers", "colour-by"].forEach(function (id) {
+      var input = document.getElementById(id);
+      if (input) input.addEventListener("change", redraw);
+    });
 
     // ---- 2D / 3D switch ----
     var mapNode = document.getElementById("map");

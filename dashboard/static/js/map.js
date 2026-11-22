@@ -21,6 +21,20 @@
   }
 
   var config = null;
+  var MISTAKE_COLOR = "#db2777";
+  var MATCH_COLOR = "#9aa4b2";
+
+  // Colour for the "Colour by" control; null means "don't draw this point".
+  function colorFor(props, layer) {
+    var select = document.getElementById("colour-by");
+    var mode = select ? select.value : "actual";
+    if (mode === "predicted") return config.colors[props.predicted] || config.colors.Unlabelled;
+    if (mode === "mistakes") {
+      if (!props.predicted) return null;  // the model never saw this report
+      return props.predicted === props.predicted_actual ? MATCH_COLOR : MISTAKE_COLOR;
+    }
+    return config.colors[labelFor(props, layer)] || config.colors.Unlabelled;
+  }
 
   window.addEventListener("DOMContentLoaded", function () {
     var node = document.getElementById("map");
@@ -123,6 +137,8 @@
         ["Time", when(props.obs_time)],
         ["Location", where(feature.geometry.coordinates)],
         ["Pilot said", pilotSaid(props.raw_text)],
+        ["Model predicted", props.predicted ? (TITLES[props.predicted] || props.predicted) +
+          (props.predicted_split === "test" ? " (not seen in training)" : " (seen in training)") : null],
         ["Note", /urgent/i.test(props.report_type || "") ? "Urgent pilot report" : null]
       ].forEach(function (row) {
         if (!row[1]) return;
@@ -149,8 +165,8 @@
       points.forEach(function (feature) {
         var coords = feature.geometry.coordinates;
         var props = feature.properties || {};
-        var cls = labelFor(props, layerName);
-        var color = config.colors[cls] || config.colors.Unlabelled;
+        var color = colorFor(props, layerName);
+        if (!color) return;
         var options = {
           radius: 6,
           color: color,
@@ -192,6 +208,7 @@
       config: config,
       points: null,
       labelFor: function (props) { return labelFor(props, layerName); },
+      colorFor: function (props) { return colorFor(props, layerName); },
       popup: popup,
       // Leaflet measures its container on init; when it started hidden, re-measure on show.
       show2d: function () { map.invalidateSize(); fitToPoints(); }
@@ -225,7 +242,7 @@
         if (status) status.textContent = "Could not load map points: " + error.message;
       });
 
-    document.querySelectorAll("#show-markers, #show-clusters, #show-heat").forEach(function (input) {
+    document.querySelectorAll("#show-markers, #show-clusters, #show-heat, #colour-by").forEach(function (input) {
       input.addEventListener("change", render);
     });
 

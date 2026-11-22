@@ -57,9 +57,9 @@ def run_training(
     conn = sqlite3.connect(paths.raw_db_path)
     conn.row_factory = sqlite3.Row
 
-    # FILTER: Only use PIREPs for training the NLP model.
-    # AIREPs are structured and don't need a transformer to be classified.
-    cursor = conn.execute("SELECT * FROM trainable WHERE report_type = 'PIREP' OR report_type = 'Urgent PIREP'")
+    # `trainable` is already pilot reports only, and the migration-built view has
+    # no report_type column, so filtering on it raised (ISS-010).
+    cursor = conn.execute("SELECT * FROM trainable")
     all_rows = cursor.fetchall()
     conn.close()
 
@@ -178,6 +178,15 @@ def run_training(
     }
     (artifact_dir / "lineage.json").write_text(json.dumps(lineage, indent=2), encoding="utf-8")
 
+    # One prediction per report, for the dashboard's actual-vs-predicted map.
+    if model_kind == "baseline" and not use_weather:
+        write_predictions(
+            artifact_dir / "predictions.jsonl",
+            processed_features,
+            model.predict([f.clean_text for f in processed_features]),
+            test_hashes=set(split.test_hashes),
+        )
+
     # Metrics File
     (artifact_dir / "metrics.json").write_text(json.dumps(report.to_dict(), indent=2), encoding="utf-8")
 
@@ -197,4 +206,23 @@ def run_training(
 
     return str(model_id)
 
-__all__ = ["run_training"]
+def write_predictions(path: Path, features: Any, predicted: Any, *, test_hashes: set[str]) -> int:
+    """Write `{hash, actual, predicted, split}` per report; returns the count.
+
+    `split` says whether the model saw the report in training, since
+    predictions on training rows look better than the model really is.
+    """
+    lines = [
+        json.dumps({
+            "hash": f.hash,
+            "actual": f.severity_label,
+            "predicted": str(p),
+            "split": "test" if f.hash in test_hashes else "train",
+        })
+        for f, p in zip(features, predicted, strict=True)
+    ]
+    path.write_text("\n".join(lines) + "\n", encoding="utf-8")
+    return len(lines)
+
+
+__all__ = ["run_training", "write_predictions"]

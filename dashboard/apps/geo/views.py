@@ -97,6 +97,7 @@ def maps(request: HttpRequest) -> HttpResponse:
             label_map[raw] = rules.map(raw)[0]
         except Exception:
             label_map[raw] = "Unlabelled"
+    found = _safe(adapter.registry.predictions)
     map_config = {
         "data_url": data_url,
         "world_url": static("vendor/world/ne_110m_land.geojson"),
@@ -122,6 +123,7 @@ def maps(request: HttpRequest) -> HttpResponse:
             "data_url": data_url,
             "map_config": map_config,
             "map_view": get_str(request.GET, "view", "3d", allowed={"2d", "3d"}),
+            "prediction_model": found[0] if found else None,
             "map_max_points": adapter.settings.map_max_points,
             "tile_url": adapter.settings.tile_url,
             "map_files": files,
@@ -153,6 +155,9 @@ def map_data(request: HttpRequest) -> JsonResponse:
             status=503,
         )
     data = result.data
+    found = _safe(adapter.registry.predictions)
+    predictions = found[1] if found else {}
+    no_prediction = (None, None, None)
     features = [
         {
             "type": "Feature",
@@ -169,6 +174,9 @@ def map_data(request: HttpRequest) -> JsonResponse:
                 "label_layer": filters.label_layer,
                 "suspicious": point.suspicious,
                 "raw_text": point.raw_text,
+                "predicted": predictions.get(point.hash, no_prediction)[0],
+                "predicted_actual": predictions.get(point.hash, no_prediction)[1],
+                "predicted_split": predictions.get(point.hash, no_prediction)[2],
             },
         }
         for point in data.points

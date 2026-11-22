@@ -18,9 +18,9 @@
 | ISS-005 | Registry DB carries the raw-data schema | Decision needed | High | Open |
 | ISS-006 | Minimum supported Python version | Decision needed | Medium | Open |
 | ISS-007 | Model artifact location and relative `artifact_path` | Decision needed | High | Open |
-| ISS-008 | Parser tokenizer fails on the real AWC text format | Bug | Critical | Open |
+| ISS-008 | Parser tokenizer fails on the real AWC text format | Bug | Critical | Fixed |
 | ISS-009 | `process()` discards the DB turbulence columns | Bug | High | Open |
-| ISS-010 | Migration-3 `trainable` has no `report_type`, but training filters on it | Bug | High | Open |
+| ISS-010 | Migration-3 `trainable` has no `report_type`, but training filters on it | Bug | High | Fixed |
 | ISS-011 | `apply_migrations()` cannot upgrade the legacy DB | Bug | Critical | Open |
 | ISS-012 | Migration-3 `CREATE VIEW IF NOT EXISTS` cannot replace legacy views | Bug | High | Open |
 | ISS-013 | Legacy DB lacks `rejected`, `runs` (new shape), `source_url`, `source_etag` | Bug | High | Open |
@@ -235,7 +235,7 @@
 - **Why it matters:** the label is silently discarded and replaced by `default_label="None"` in `process()`. Every downstream metric is measured against a near-constant label. This is the root cause of ISS-043/ISS-047's degenerate artifact.
 - **Proposed fix:** tokenise on every `/XX` field key regardless of preceding whitespace (regex over known keys), keep `/RM` as a remainder field, and add a fixture from a real AWC row.
 - **Dependencies:** ISS-009, ISS-025, ISS-026, ISS-027, ISS-035, ISS-072.
-- **Status:** Open
+- **Status:** Fixed
 
 ### ISS-009 — `process()` discards the DB turbulence columns
 
@@ -256,7 +256,7 @@
 - **Why it matters:** the code only works against the legacy view. Once ISS-002 is resolved with a fresh store, training breaks immediately — a latent failure hidden by the existing DB.
 - **Proposed fix:** add `report_type` to the projection (or drop the redundant filter, since `trainable` is already PIREP-only).
 - **Dependencies:** ISS-002, ISS-012.
-- **Status:** Open
+- **Status:** Fixed
 
 ### ISS-011 — `apply_migrations()` cannot upgrade the legacy DB
 

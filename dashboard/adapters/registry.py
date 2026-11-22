@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from functools import lru_cache
+
 import json
 from pathlib import Path
 from typing import Any
@@ -157,6 +159,20 @@ class RegistryService:
         return Result(self._to_record(row), _status("current", "Current model", SourceState.OK, tag, provenance="registry"))
 
     # ------------------------------------------------------------------
+    def predictions(self) -> tuple[str, dict[str, tuple[str, str, str]]] | None:
+        """Per-report predictions (`predicted, actual, split`) from the production
+        model, else the newest model that saved a predictions.jsonl."""
+        current = self.current().data
+        for record in [current, *(self.list_models().data or [])]:
+            if record is None or not record.artifact_resolved:
+                continue
+            path = Path(record.artifact_resolved) / "predictions.jsonl"
+            if path.is_file():
+                stat = path.stat()
+                return record.model_version, _read_predictions(str(path), stat.st_mtime_ns, stat.st_size)
+        return None
+
+    # ------------------------------------------------------------------
     def _to_record(self, row: dict[str, Any], tags: tuple[str, ...] = ()) -> ModelRecord:
         metrics, metrics_error = _safe_json(row.get("metrics_json"))
         raw_path = str(row.get("artifact_path") or "")
@@ -245,3 +261,18 @@ class RegistryService:
                 except OSError:
                     continue
         return tuple(files)
+
+
+@lru_cache(maxsize=4)
+def _read_predictions(path: str, mtime_ns: int, size: int) -> dict[str, tuple[str, str, str]]:
+    """Keyed on mtime and size so a retrained model's file is re-read."""
+    out: dict[str, tuple[str, str, str]] = {}
+    with open(path, encoding="utf-8") as fh:
+        for line in fh:
+            try:
+                row = json.loads(line)
+            except ValueError:
+                continue  # one bad line should not blank the whole map
+            if isinstance(row, dict) and row.get("hash"):
+                out[str(row["hash"])] = (row.get("predicted"), row.get("actual"), row.get("split"))
+    return out

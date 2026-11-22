@@ -404,6 +404,7 @@ code.inline-code { background: var(--surface-2); padding: 1px 4px; border-radius
 .popup-rows dt { color: #667085; }
 .popup-rows dd { margin: 0; }
 .popup-link { font-size: 12px; }
+.check-select { display: flex; flex-direction: column; gap: 4px; font-size: .84rem; margin-bottom: 6px; }
 .globe-popup .popup-rows dt { color: var(--muted); }
 
 /* ---------- responsive ---------- */

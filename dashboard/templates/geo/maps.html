@@ -111,6 +111,21 @@
       <p class="muted small">Clusters are used automatically above 500 points when markers are enabled. Clusters and heatmap apply to the 2D map only.</p>
     </div>
     <div class="panel">
+      <div class="section-head compact"><h3>Actual vs predicted</h3></div>
+      {% if prediction_model %}
+      <label class="check-select">Colour by
+        <select id="colour-by">
+          <option value="actual">Actual (pilot's label)</option>
+          <option value="predicted">Predicted (model)</option>
+          <option value="mistakes">Mistakes only</option>
+        </select>
+      </label>
+      <p class="muted small">Predictions from model <strong>{{ prediction_model }}</strong>. "Mistakes only" shows reports the model got wrong in pink and right in grey.</p>
+      {% else %}
+      <p class="muted small">Train a model with <code>chopcast train run</code> to compare actual and predicted severity here.</p>
+      {% endif %}
+    </div>
+    <div class="panel">
       <div class="section-head compact"><h3>Generated files</h3><a href="{% url 'geo:map_files' %}">Browse</a></div>
       <p class="muted small">{{ map_files|length }} HTML file(s) found. Generated folium maps may need internet for assets (<a href="{% url 'core:issues' %}#iss-084">ISS-084</a>). This map does not.</p>
     </div>
