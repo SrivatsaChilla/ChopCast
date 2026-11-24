@@ -51,3 +51,10 @@ def test_missing_registry(tmp_path):
     assert result.data is None
     assert result.status.state is SourceState.MISSING
     assert service.get(1).data is None
+
+
+def test_compare_includes_per_class_f1(full_settings):
+    service = EvaluationService(full_settings)
+    fields = {f.name: f for f in service.compare(1, 2).data.fields}
+    assert fields["f1 · Light"].a == 0.48
+    assert fields["f1 · None"].delta == 0.0

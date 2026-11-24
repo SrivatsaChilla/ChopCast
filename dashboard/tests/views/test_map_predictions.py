@@ -38,3 +38,18 @@ def test_without_a_predictions_file_the_map_still_works(client):
     point = _features(client)[LIGHT]
     assert point["predicted"] is None
     assert "Train a model" in client.get("/maps/").content.decode()
+
+
+def _write(full_root, model_dir, predicted):
+    path = full_root / "models" / "registry" / model_dir / "predictions.jsonl"
+    path.write_text(json.dumps({"hash": LIGHT, "actual": "Light", "predicted": predicted, "split": "test"}) + "\n")
+
+
+def test_the_map_can_switch_between_models(client, full_root):
+    _write(full_root, "demo-baseline", "Moderate")
+    _write(full_root, "demo-transformer", "Light")
+    assert _features(client)[LIGHT]["predicted"] == "Moderate"  # production model by default
+    data = client.get("/maps/data/?model=2").json()["features"]
+    assert {f["properties"]["hash"]: f["properties"] for f in data}[LIGHT]["predicted"] == "Light"
+    page = client.get("/maps/?model=2").content.decode()
+    assert 'value="2" selected' in page and "demo-transformer" in page

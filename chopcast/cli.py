@@ -90,8 +90,10 @@ def train_group() -> None:
 
 @train_group.command("run", help="Train a new model version.")
 @click.option("--version", required=True, help="Version string for the new model (e.g. v1).")
+@click.option("--kind", "model_kind", default="baseline", type=click.Choice(["baseline", "transformer"]),
+              help="baseline = TF-IDF + logistic regression; transformer = DistilBERT fine-tuning.")
 @click.option("--profile", default=None, help="Configuration profile to use.")
-def train_run(version: str, profile: str | None) -> None:
+def train_run(version: str, model_kind: str, profile: str | None) -> None:
     try:
         settings = Settings.load(profile)
         configure_logging(settings.logging)
@@ -101,7 +103,7 @@ def train_run(version: str, profile: str | None) -> None:
 
     from chopcast.training.orchestrator import run_training
     try:
-        model_id = run_training(settings, version)
+        model_id = run_training(settings, version, model_kind=model_kind)
         click.echo(f"successfully trained and registered model {model_id}")
     except ChopcastError as e:
         click.echo(f"training error: {e}", err=True)

@@ -33,6 +33,19 @@ from chopcast.models.protocol import Model
 log = get_logger(__name__)
 
 
+PREDICT_BATCH = 64
+
+
+def pick_device(torch: object) -> str:
+    """CUDA if present, else Apple's GPU (MPS), else CPU."""
+    if torch.cuda.is_available():
+        return "cuda"
+    mps = getattr(getattr(torch, "backends", None), "mps", None)
+    if mps is not None and mps.is_available():
+        return "mps"
+    return "cpu"
+
+
 def _import_torch() -> object:
     """Lazy import torch. Raises a clear error if not installed."""
     try:
@@ -169,29 +182,28 @@ class TransformerDistilbert:
             return_tensors="pt",
         )
 
+    def _logits(self, X: list[str]) -> object:
+        """Run the model in batches; one pass over every text runs a GPU out of memory."""
+        torch = _import_torch()
+        self._model.eval()
+        chunks = []
+        with torch.no_grad():
+            for i in range(0, len(X), PREDICT_BATCH):
+                inputs = self._tokenize(X[i:i + PREDICT_BATCH])
+                inputs = {k: v.to(self._model.device) for k, v in inputs.items()}
+                chunks.append(self._model(**inputs).logits.cpu())
+        return torch.cat(chunks)
+
     def predict(self, X: list[str]) -> np.ndarray:
         if not X:
             return np.array([], dtype=object)
-        torch = _import_torch()
-        self._model.eval()
-        with torch.no_grad():
-            inputs = self._tokenize(X)
-            inputs = {k: v.to(self._model.device) for k, v in inputs.items()}
-            logits = self._model(**inputs).logits
-            idx = torch.argmax(logits, dim=-1).cpu().numpy()
+        idx = self._logits(X).argmax(dim=-1).numpy()
         return np.array([self._classes[i] for i in idx], dtype=object)
 
     def predict_proba(self, X: list[str]) -> np.ndarray:
         if not X:
             return np.array([], dtype=float)
-        torch = _import_torch()
-        self._model.eval()
-        with torch.no_grad():
-            inputs = self._tokenize(X)
-            inputs = {k: v.to(self._model.device) for k, v in inputs.items()}
-            logits = self._model(**inputs).logits
-            probs = torch.softmax(logits, dim=-1).cpu().numpy()
-        return probs
+        return self._logits(X).softmax(dim=-1).numpy()
 
     def classes(self) -> list[str]:
         return list(self._classes)
@@ -285,7 +297,7 @@ class TransformerDistilbert:
         )
         labels = torch.tensor([label2id[label] for label in y], dtype=torch.long)
 
-        device = "cuda" if torch.cuda.is_available() else "cpu"
+        device = pick_device(torch)
         model.to(device)
         model.train()
 

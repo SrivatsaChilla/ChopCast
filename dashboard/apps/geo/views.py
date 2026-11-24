@@ -13,6 +13,7 @@ from django.urls import reverse
 from adapters.maps import MapFilters
 from adapters.types import Page
 from apps.core.params import (
+    get_int,
     bbox,
     get_bool,
     get_date,
@@ -63,6 +64,10 @@ def _filters(request: HttpRequest, adapter) -> tuple[MapFilters, str]:
     return filters, label_class
 
 
+def _model_id(request: HttpRequest) -> int | None:
+    return get_int(request.GET, "model", 0, minimum=0, maximum=10_000_000) or None
+
+
 def maps(request: HttpRequest) -> HttpResponse:
     adapter = getattr(request, "adapter", None)
     if adapter is None:
@@ -97,7 +102,7 @@ def maps(request: HttpRequest) -> HttpResponse:
             label_map[raw] = rules.map(raw)[0]
         except Exception:
             label_map[raw] = "Unlabelled"
-    found = _safe(adapter.registry.predictions)
+    found = _safe(lambda: adapter.registry.predictions(_model_id(request)))
     map_config = {
         "data_url": data_url,
         "world_url": static("vendor/world/ne_110m_land.geojson"),
@@ -124,6 +129,7 @@ def maps(request: HttpRequest) -> HttpResponse:
             "map_config": map_config,
             "map_view": get_str(request.GET, "view", "3d", allowed={"2d", "3d"}),
             "prediction_model": found[0] if found else None,
+            "prediction_models": _safe(adapter.registry.models_with_predictions, []) or [],
             "map_max_points": adapter.settings.map_max_points,
             "tile_url": adapter.settings.tile_url,
             "map_files": files,
@@ -155,7 +161,7 @@ def map_data(request: HttpRequest) -> JsonResponse:
             status=503,
         )
     data = result.data
-    found = _safe(adapter.registry.predictions)
+    found = _safe(lambda: adapter.registry.predictions(_model_id(request)))
     predictions = found[1] if found else {}
     no_prediction = (None, None, None)
     features = [

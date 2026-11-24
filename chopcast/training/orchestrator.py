@@ -119,7 +119,7 @@ def run_training(
     if model_kind == "transformer":
         from chopcast.training.transformer_trainer import train_transformer
         # Transformer trainer expects raw lists of texts/labels
-        model = train_transformer(
+        run = train_transformer(
             hashes=hashes,
             X_text=[f.clean_text for f in processed_features],
             y=labels,
@@ -129,8 +129,13 @@ def run_training(
             labeling_cfg=settings.labeling,
             feature_version=settings.processing.feature_builder_version,
             model_version=model_version,
-            output_dir=str(Path(paths.models_dir) / f"{model_version}_transformer"),
+            output_dir=None,  # saved once below, into the registered artifact dir
         )
+        # It returns a TransformerRun, not the model (ISS-014). It splits on its
+        # own, so check it held out the same reports the baseline was scored on.
+        if set(run.split.test_hashes) != set(split.test_hashes):
+            raise ValueError("transformer split differs from the orchestrator split")
+        model = run.model
     else:
         model = BaselineSklearn.train(
             X=X_train,
@@ -179,7 +184,7 @@ def run_training(
     (artifact_dir / "lineage.json").write_text(json.dumps(lineage, indent=2), encoding="utf-8")
 
     # One prediction per report, for the dashboard's actual-vs-predicted map.
-    if model_kind == "baseline" and not use_weather:
+    if not use_weather:
         write_predictions(
             artifact_dir / "predictions.jsonl",
             processed_features,

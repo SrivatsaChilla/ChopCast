@@ -159,18 +159,22 @@ class RegistryService:
         return Result(self._to_record(row), _status("current", "Current model", SourceState.OK, tag, provenance="registry"))
 
     # ------------------------------------------------------------------
-    def predictions(self) -> tuple[str, dict[str, tuple[str, str, str]]] | None:
-        """Per-report predictions (`predicted, actual, split`) from the production
-        model, else the newest model that saved a predictions.jsonl."""
-        current = self.current().data
-        for record in [current, *(self.list_models().data or [])]:
-            if record is None or not record.artifact_resolved:
-                continue
-            path = Path(record.artifact_resolved) / "predictions.jsonl"
-            if path.is_file():
+    def predictions(self, model_id: int | None = None) -> tuple[ModelRecord, dict[str, tuple[str, str, str]]] | None:
+        """Per-report predictions (`predicted, actual, split`) for `model_id`, else the
+        production model, else the newest model that saved a predictions.jsonl."""
+        if model_id:
+            candidates = [self.get(model_id).data]
+        else:
+            candidates = [self.current().data, *(self.list_models().data or [])]
+        for record in candidates:
+            path = _predictions_path(record)
+            if path is not None:
                 stat = path.stat()
-                return record.model_version, _read_predictions(str(path), stat.st_mtime_ns, stat.st_size)
+                return record, _read_predictions(str(path), stat.st_mtime_ns, stat.st_size)
         return None
+
+    def models_with_predictions(self) -> list[ModelRecord]:
+        return [r for r in (self.list_models().data or []) if _predictions_path(r) is not None]
 
     # ------------------------------------------------------------------
     def _to_record(self, row: dict[str, Any], tags: tuple[str, ...] = ()) -> ModelRecord:
@@ -276,3 +280,10 @@ def _read_predictions(path: str, mtime_ns: int, size: int) -> dict[str, tuple[st
             if isinstance(row, dict) and row.get("hash"):
                 out[str(row["hash"])] = (row.get("predicted"), row.get("actual"), row.get("split"))
     return out
+
+
+def _predictions_path(record: ModelRecord | None) -> Path | None:
+    if record is None or not record.artifact_resolved:
+        return None
+    path = Path(record.artifact_resolved) / "predictions.jsonl"
+    return path if path.is_file() else None

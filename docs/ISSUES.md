@@ -24,7 +24,7 @@
 | ISS-011 | `apply_migrations()` cannot upgrade the legacy DB | Bug | Critical | Open |
 | ISS-012 | Migration-3 `CREATE VIEW IF NOT EXISTS` cannot replace legacy views | Bug | High | Open |
 | ISS-013 | Legacy DB lacks `rejected`, `runs` (new shape), `source_url`, `source_etag` | Bug | High | Open |
-| ISS-014 | `run_training()` transformer branch treats a `TransformerRun` as a model | Bug | High | Open |
+| ISS-014 | `run_training()` transformer branch treats a `TransformerRun` as a model | Bug | High | Fixed |
 | ISS-015 | `chopcast-train run` uses nonexistent `cfg.split` | Bug | High | Open |
 | ISS-016 | `chopcast map` raises `NameError: Path` | Bug | High | Open |
 | ISS-017 | `generate_map()` reads nonexistent `severity_label` | Bug | High | Open |
@@ -296,7 +296,7 @@
 - **Why it matters:** the documented `--kind transformer` path cannot complete; the failure occurs after expensive training.
 - **Proposed fix:** use `run.model` / `run.split` / `run.evaluation` like `training/cli.py` does, or return the model and keep split/evaluation in the caller.
 - **Dependencies:** ISS-001.
-- **Status:** Open
+- **Status:** Fixed
 
 ### ISS-015 — `chopcast-train run` uses nonexistent `cfg.split`
 

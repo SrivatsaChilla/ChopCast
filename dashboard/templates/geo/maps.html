@@ -63,6 +63,7 @@
       </select>
     </label>
     <input type="hidden" name="view" id="map-view" value="{{ map_view|default:'3d' }}">
+    <input type="hidden" name="model" id="map-model" value="{{ prediction_model.id|default:'' }}">
     <label class="grow">Text<input type="search" name="q" value="{{ filters.q }}" placeholder="raw text or hash"></label>
     <div class="filter-actions">
       <button type="submit" class="button">Apply</button>
@@ -120,7 +121,12 @@
           <option value="mistakes">Mistakes only</option>
         </select>
       </label>
-      <p class="muted small">Predictions from model <strong>{{ prediction_model }}</strong>. "Mistakes only" shows reports the model got wrong in pink and right in grey.</p>
+      <label class="check-select">Model
+        <select id="prediction-model">
+          {% for m in prediction_models %}<option value="{{ m.id }}"{% if m.id == prediction_model.id %} selected{% endif %}>{{ m.model_kind }} {{ m.model_version }}</option>{% endfor %}
+        </select>
+      </label>
+      <p class="muted small">Predictions from <strong>{{ prediction_model.model_kind }} {{ prediction_model.model_version }}</strong>. "Mistakes only" shows reports the model got wrong in pink and right in grey. <a href="{% url 'pipeline:evaluation_compare' %}">Compare models →</a></p>
       {% else %}
       <p class="muted small">Train a model with <code>chopcast train run</code> to compare actual and predicted severity here.</p>
       {% endif %}

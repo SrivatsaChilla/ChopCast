@@ -275,6 +275,13 @@ class EvaluationService:
             if isinstance(av, (int, float)) and isinstance(bv, (int, float)):
                 delta = float(bv) - float(av)
             fields.append(CompareField(name=key, a=av, b=bv, delta=delta))
+        # Per-class F1: two models can tie on macro-F1 while splitting the classes differently.
+        a_f1 = {row.label: row.f1 for row in class_rows(a.metrics)}
+        b_f1 = {row.label: row.f1 for row in class_rows(b.metrics)}
+        for label in dict.fromkeys([*a_f1, *b_f1]):
+            av, bv = a_f1.get(label), b_f1.get(label)
+            delta = float(bv) - float(av) if av is not None and bv is not None else None
+            fields.append(CompareField(name=f"f1 · {label}", a=av, b=bv, delta=delta))
         return Result(
             CompareResult(a=a, b=b, fields=tuple(fields), warnings=tuple(warnings)),
             _status("evaluation", "Comparison", SourceState.OK, f"{a_id} vs {b_id}"),

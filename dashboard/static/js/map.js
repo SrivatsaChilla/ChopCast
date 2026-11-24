@@ -246,6 +246,17 @@
       input.addEventListener("change", render);
     });
 
+    // Switching model reloads with that model's predictions (kept in the filter form).
+    var modelSelect = document.getElementById("prediction-model");
+    var modelInput = document.getElementById("map-model");
+    var filterForm = document.getElementById("map-filters");
+    if (modelSelect && modelInput && filterForm) {
+      modelSelect.addEventListener("change", function () {
+        modelInput.value = modelSelect.value;
+        filterForm.submit();
+      });
+    }
+
     var filterButton = document.getElementById("filter-view");
     var form = document.getElementById("map-filters");
     if (filterButton && form) {
