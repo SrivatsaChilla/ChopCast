@@ -144,7 +144,7 @@ Ship a TF-IDF + Logistic Regression baseline that beats the "majority class" flo
 - `test_evaluation_regression.py`: when run on a committed fixture, evaluation output matches committed expected values to 4 decimals.
 
 ### Definition of Done
-- [ ] Baseline trains end-to-end on the full feature store in < 10 minutes on a laptop.
+- [x] Baseline trains end-to-end on the full feature store in < 10 minutes on a laptop. _38 s end to end on 70,637 reports (M2 MacBook), 2026-11-29._
 - [x] Macro-F1 on the held-out test set is documented and committed. _`docs/results/baseline-vs-transformer-v1.md` (macro-F1 0.585)._
 - [ ] Evaluation report is rendered as Markdown and stored next to the model artifact.
 - [ ] Inference API can load the registered baseline by name and return predictions.
