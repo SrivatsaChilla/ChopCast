@@ -181,7 +181,7 @@ Add a DistilBERT-based classifier behind the same `Model` protocol. The downstre
 - [ ] Switching the inference API from baseline to transformer requires only a config change.
 - [ ] Comparison report is rendered next to both model versions.
 - [x] If the transformer does not beat the baseline, the result is documented (negative result is acceptable). _Transformer v1 macro-F1 0.580 vs baseline 0.585; see `docs/results/baseline-vs-transformer-v1.md`._
-- [ ] All tests in M3 still pass without modification.
+- [x] All tests in M3 still pass without modification. _`test_split`, `test_baseline`, `test_metrics`: 27 passed on 2026-11-29 (full suite: 256 passed, 5 failed, none of them M3)._
 
 ---
 
