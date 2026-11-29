@@ -92,6 +92,37 @@ def human_bytes(value: Any) -> str:
 
 
 @register.filter
+def compact_number(value: Any) -> str:
+    """72169 -> "72.2K", 66956548 -> "67.0M"."""
+    try:
+        number = float(value)
+    except (TypeError, ValueError):
+        return "—"
+    for limit, suffix in ((1e9, "B"), (1e6, "M"), (1e3, "K")):
+        if abs(number) >= limit:
+            return f"{number / limit:.1f}{suffix}"
+    return f"{number:,.0f}"
+
+
+@register.filter
+def duration(value: Any) -> str:
+    """Seconds as "85 ms", "3.3 s", "4.5 min" or "1.2 h"."""
+    try:
+        seconds = float(value)
+    except (TypeError, ValueError):
+        return "—"
+    if seconds < 0:
+        return "—"
+    if seconds < 1:
+        return f"{seconds * 1000:.0f} ms" if seconds >= 0.01 else f"{seconds * 1000:.2f} ms"
+    if seconds < 120:
+        return f"{seconds:.1f} s"
+    if seconds < 7200:
+        return f"{seconds / 60:.1f} min"
+    return f"{seconds / 3600:.1f} h"
+
+
+@register.filter
 def json_pretty(value: Any) -> str:
     if isinstance(value, str):
         try:

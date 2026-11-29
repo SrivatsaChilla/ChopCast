@@ -127,6 +127,12 @@ class BaselineSklearn:
     def classes(self) -> list[str]:
         return list(self._classes)
 
+    def parameter_count(self) -> int:
+        """Learned numbers: TF-IDF idf weights plus classifier weights and biases."""
+        clf = self._pipeline.named_steps["clf"]
+        idf = getattr(self._pipeline.named_steps["tfidf"], "idf_", ())
+        return int(len(idf) + clf.coef_.size + clf.intercept_.size)
+
     # ------------------------------------------------------------------
     # Persistence
     # ------------------------------------------------------------------

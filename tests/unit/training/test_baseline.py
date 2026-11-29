@@ -169,3 +169,17 @@ def test_compute_class_weights_balanced() -> None:
 
 def test_compute_class_weights_empty() -> None:
     assert compute_class_weights([]) == {}
+
+def test_baseline_parameter_count_is_idf_plus_weights() -> None:
+    _, texts, labels = _synthetic_corpus()
+    model = BaselineSklearn.train(
+        texts, labels,
+        tfidf=TfidfConfig(),
+        train=BaselineTrainConfig(),
+        model_version="v1",
+        feature_version="fv1",
+    )
+    vocab = len(model._pipeline.named_steps["tfidf"].idf_)
+    classes = len(model.classes())
+    # idf per term, one weight per (class, term), one bias per class.
+    assert model.parameter_count() == vocab + classes * vocab + classes

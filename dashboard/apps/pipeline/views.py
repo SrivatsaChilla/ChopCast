@@ -17,6 +17,7 @@ from adapters.reports import SORT_COLUMNS, ReportFilters
 from adapters.schema_probe import schema_diff
 from adapters.types import SourceState
 from apps.geo.views import SEVERITY_COLORS
+from apps.pipeline.performance import build as build_performance
 from apps.pipeline.report_summary import export_record, raw_json_value, summarize
 from apps.core.params import (
     get_date,
@@ -287,23 +288,23 @@ def evaluation(request: HttpRequest) -> HttpResponse:
     if adapter is None:
         return render(request, "pipeline/evaluation.html", {"page_title": "Evaluation"})
     result = _safe(adapter.evaluation.list_evaluations)
-    rows = []
-    for record in (result.data if result else []) or []:
-        rows.append(
-            {
-                "record": record,
-                "numbers": numeric_metrics(record.metrics),
-                "classes": class_rows(record.metrics),
-            }
-        )
+    records = (result.data if result else []) or []
+    rows = [
+        {"record": record, "numbers": numeric_metrics(record.metrics), "classes": class_rows(record.metrics)}
+        for record in records
+    ]
+    a_id = get_int(request.GET, "a", 0, minimum=0, maximum=10_000_000) or None
+    b_id = get_int(request.GET, "b", 0, minimum=0, maximum=10_000_000) or None
+    performance = _safe(lambda: build_performance(records, adapter.registry, a_id, b_id), {}) or {}
     return render(
         request,
         "pipeline/evaluation.html",
         {
-            "page_title": "Evaluation",
+            "page_title": "Model performance",
             "rows": rows,
             "status": result.status if result else None,
             "models": [r["record"] for r in rows],
+            **performance,
         },
     )
 

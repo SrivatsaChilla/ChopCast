@@ -2,6 +2,38 @@
 {% load dashboard_tags %}
 {% block content %}
 
+<section class="glance" aria-labelledby="glance-title">
+  <h2 id="glance-title" class="sr-only">At a glance</h2>
+  <a class="glance-tile" href="{% url 'pipeline:reports' %}">
+    <span class="glance-label">Pilot reports collected</span>
+    <span class="glance-value">{{ summary.total|compact_number }}</span>
+    <span class="glance-sub">{% if summary.first_obs_time %}since {{ summary.first_obs_time|slice:10 }}{% else %}in the database{% endif %}</span>
+  </a>
+  <a class="glance-tile" href="{% url 'pipeline:labels' %}">
+    <span class="glance-label">Usable for training</span>
+    <span class="glance-value">{{ summary.trainable_rows|compact_number }}</span>
+    <span class="glance-sub">reports that state a turbulence level</span>
+  </a>
+  <a class="glance-tile" href="{% url 'pipeline:evaluation' %}">
+    <span class="glance-label">Best model</span>
+    <span class="glance-value">{% if best_model %}{{ best_model.macro_f1|floatformat:3 }}{% else %}—{% endif %}</span>
+    <span class="glance-sub">{% if best_model %}{{ best_model.name }} · macro-F1{% else %}no trained model yet{% endif %}</span>
+  </a>
+  <a class="glance-tile" href="{% url 'geo:maps' %}">
+    <span class="glance-label">Latest report</span>
+    <span class="glance-value glance-time">{{ summary.last_obs_time|slice:"11:16"|default:"—" }} <small>UTC</small></span>
+    <span class="glance-sub">{{ summary.last_obs_time|slice:10|default:"no reports" }} · open the map</span>
+  </a>
+</section>
+
+<nav class="glance-links" aria-label="Main tasks">
+  <a href="{% url 'geo:maps' %}"><strong>Turbulence map</strong><span>Where pilots reported turbulence, coloured by severity</span></a>
+  <a href="{% url 'pipeline:evaluation' %}"><strong>Model performance</strong><span>Baseline vs transformer: accuracy, mistakes, complexity</span></a>
+  <a href="{% url 'pipeline:reports' %}"><strong>Browse reports</strong><span>Search, filter and read individual pilot reports</span></a>
+</nav>
+
+<h2 class="divider-title">Pipeline health <span class="muted small">for the people running it</span></h2>
+
 {% if quality %}
 <section class="banner-stack" aria-label="Findings">
   {% for item in quality %}

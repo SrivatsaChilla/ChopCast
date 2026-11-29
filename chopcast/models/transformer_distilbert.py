@@ -208,6 +208,10 @@ class TransformerDistilbert:
     def classes(self) -> list[str]:
         return list(self._classes)
 
+    def parameter_count(self) -> int:
+        """Learned numbers (weights and biases) in the network."""
+        return int(sum(p.numel() for p in self._model.parameters()))
+
     # ------------------------------------------------------------------
     # Persistence
     # ------------------------------------------------------------------
