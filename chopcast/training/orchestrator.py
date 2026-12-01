@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import sqlite3
 import json
+import time
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
@@ -115,6 +116,7 @@ def run_training(
 
     # 5. Train Model
     log.info("training.fitting_model", kind=kind)
+    fit_started = time.perf_counter()
 
     if model_kind == "transformer":
         from chopcast.training.transformer_trainer import train_transformer
@@ -146,8 +148,12 @@ def run_training(
             feature_version=settings.processing.feature_builder_version,
         )
 
+    fit_seconds = time.perf_counter() - fit_started
+
     # 5. Evaluate (using formal EvaluationReport)
+    predict_started = time.perf_counter()
     y_pred = model.predict(X_test)
+    predict_seconds = time.perf_counter() - predict_started
     report = evaluate(
         y_true=y_test,
         y_pred=y_pred,
@@ -179,7 +185,15 @@ def run_training(
             "train_count": len(X_train),
             "test_count": len(X_test),
             "weather_enabled": use_weather,
-        }
+        },
+        # For the dashboard's model-complexity view. fit_seconds includes the
+        # transformer trainer's own tokenising; predict_seconds is the test set.
+        "complexity": {
+            "parameters": model.parameter_count() if hasattr(model, "parameter_count") else None,
+            "fit_seconds": round(fit_seconds, 3),
+            "predict_seconds": round(predict_seconds, 3),
+            "predict_count": len(X_test),
+        },
     }
     (artifact_dir / "lineage.json").write_text(json.dumps(lineage, indent=2), encoding="utf-8")
 

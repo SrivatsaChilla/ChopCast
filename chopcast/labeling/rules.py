@@ -36,6 +36,10 @@ class LabelingRules:
     combination_strategy: CombinationStrategy
     chop_only_label: Literal["none", "light"]
     unknown_strategy: Literal["none", "moderate"]
+    # A /TB value that only describes icing ("LT RIME") says nothing about
+    # turbulence, so the mapper skips it unless a turbulence word is also present.
+    icing_patterns: tuple[tuple[str, re.Pattern[str]], ...] = ()
+    turbulence_word_patterns: tuple[tuple[str, re.Pattern[str]], ...] = ()
 
     @property
     def all_patterns(self) -> dict[str, tuple[tuple[str, re.Pattern[str]], ...]]:
@@ -58,10 +62,16 @@ def _compile(name: str, raw_pattern: str) -> tuple[str, re.Pattern[str]]:
     return raw_pattern, re.compile(pattern, re.IGNORECASE)
 
 
-def _load_patterns(section: list[str] | None) -> tuple[tuple[str, re.Pattern[str]], ...]:
-    if not section:
-        return ()
-    return tuple(_compile(p, p) for p in section)
+def _compile_word(raw_pattern: str) -> tuple[str, re.Pattern[str]]:
+    """Whole-word match: "LT" hits "LT CHOP" but not "ALT" or "FLT"."""
+    return raw_pattern, re.compile(rf"(?<![A-Z]){re.escape(raw_pattern)}(?![A-Z])", re.IGNORECASE)
+
+
+def _load_patterns(
+    section: list[str] | None, words: list[str] | None = None
+) -> tuple[tuple[str, re.Pattern[str]], ...]:
+    """Substring patterns from `section`, plus whole-word patterns from `words`."""
+    return tuple(_compile(p, p) for p in section or ()) + tuple(_compile_word(w) for w in words or ())
 
 
 def load_rules(path: Path) -> LabelingRules:
@@ -97,15 +107,21 @@ def load_rules(path: Path) -> LabelingRules:
             f"unknown_strategy must be one of none|moderate, got {unknown!r}"
         )
 
+    words = data.get("whole_words") or {}
+    if not isinstance(words, dict):
+        raise LabelingError("whole_words must be a mapping of class -> list of words")
+
     return LabelingRules(
         version=version,
-        none_patterns=_load_patterns(data.get("none")),
-        light_patterns=_load_patterns(data.get("light")),
-        moderate_patterns=_load_patterns(data.get("moderate")),
-        severe_patterns=_load_patterns(data.get("severe")),
+        none_patterns=_load_patterns(data.get("none"), words.get("none")),
+        light_patterns=_load_patterns(data.get("light"), words.get("light")),
+        moderate_patterns=_load_patterns(data.get("moderate"), words.get("moderate")),
+        severe_patterns=_load_patterns(data.get("severe"), words.get("severe")),
         combination_strategy=strategy,
         chop_only_label=chop_only,  # type: ignore[arg-type]
         unknown_strategy=unknown,  # type: ignore[arg-type]
+        icing_patterns=_load_patterns(None, data.get("icing_words")),
+        turbulence_word_patterns=_load_patterns(None, data.get("turbulence_words")),
     )
 
 

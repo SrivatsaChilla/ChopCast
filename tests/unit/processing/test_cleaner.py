@@ -54,3 +54,22 @@ def test_handles_multiple_tb_blocks(cfg: CleanerConfig) -> None:
     assert "/TB" not in out
     assert "MOD" not in out
     assert "SEV" not in out
+
+@pytest.mark.parametrize(
+    "raw",
+    [
+        "DCA UUA /OV HOYAS 180001/TM 0025/FL090/TP CRJ9/TB SEVERE",
+        "IOW UA /OV IOW/TM 0111/FL400/TP B38M/TB NEG",
+        "000 UBUS35 KWBC 111935 PIRUS ACT UUA /OV 5 MILES SE KINJ/TM 1927",
+    ],
+)
+def test_strips_report_type_from_header(cfg: CleanerConfig, raw: str) -> None:
+    # Urgent reports (UUA) are mostly Severe, so the type would leak the label.
+    out = clean_text(raw, cfg)
+    header = out.split("/")[0].split()
+    assert "ua" not in header and "uua" not in header
+
+
+def test_keeps_ua_mentioned_in_remarks(cfg: CleanerConfig) -> None:
+    out = clean_text("MZZ UA /OV MZZ/TM 0109/RM PILOT SAID UA FLT OK", cfg)
+    assert out.endswith("/rm pilot said ua flt ok")

@@ -346,3 +346,20 @@ def test_transformer_train_rejects_length_mismatch() -> None:
             model_version="v",
             feature_version="fv",
         )
+
+
+@pytest.mark.skipif(not _has_torch(), reason="torch not installed")
+def test_transformer_parameter_count_sums_tensor_sizes() -> None:
+    import torch
+
+    net = torch.nn.Linear(3, 2)  # 3*2 weights + 2 biases
+    m = TransformerDistilbert(
+        model=net,
+        tokenizer=_FakeTokenizer(),
+        classes=["None", "Light"],
+        model_version="v1",
+        feature_version="fv1",
+        max_length=8,
+        truncation="head",
+    )
+    assert m.parameter_count() == 8

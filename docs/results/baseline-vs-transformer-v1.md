@@ -1,5 +1,11 @@
 # Baseline v1 vs transformer v1 — 2026-11-24
 
+> **Caveat (2026-11-30): the Severe scores below are inflated.** The model input still contained
+> the report type from the header, and AWC marks urgent reports `UUA`: 454 of 539 Severe
+> training reports carried it. Cleaner v2 now strips `UA`/`UUA`. Labeling rules v3 relabel 116
+> reports (`LT`, `SVR`, `EXTREME` and similar spellings had fallen back to None) and drop 110 whose
+> `/TB` field only describes icing (`LT RIME`). Retrain both models before quoting these numbers.
+
 Both trained with `chopcast train run --version v1 --kind {baseline,transformer}` on the same
 data and the same held-out reports (the trainer checks the two splits match).
 

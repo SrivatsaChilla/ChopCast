@@ -10,29 +10,35 @@ from django.urls import NoReverseMatch, reverse
 
 log = logging.getLogger(__name__)
 
+# (key, label, url name, group). Everyday pages first; pipeline internals below.
 NAV = (
-    ("overview", "Overview", "/"),
-    ("data", "Data", "pipeline:data"),
-    ("labels", "Labels", "pipeline:labels"),
-    ("training", "Training", "pipeline:training"),
-    ("evaluation", "Evaluation", "pipeline:evaluation"),
-    ("registry", "Registry", "pipeline:registry"),
-    ("maps", "Maps", "geo:maps"),
-    ("logs", "Logs / Jobs", "pipeline:logs"),
-    ("system", "System", "core:system"),
-    ("issues", "Known Issues", "core:issues"),
+    ("overview", "Overview", "/", "Explore"),
+    ("maps", "Turbulence map", "geo:maps", "Explore"),
+    ("evaluation", "Model performance", "pipeline:evaluation", "Explore"),
+    ("data", "Reports", "pipeline:data", "Explore"),
+    ("labels", "Labels", "pipeline:labels", "Pipeline"),
+    ("training", "Training", "pipeline:training", "Pipeline"),
+    ("registry", "Registry", "pipeline:registry", "Pipeline"),
+    ("logs", "Logs / Jobs", "pipeline:logs", "Pipeline"),
+    ("system", "System", "core:system", "Pipeline"),
+    ("issues", "Known issues", "core:issues", "Pipeline"),
 )
 
 
 def _nav_items(path: str) -> list[dict[str, str | bool]]:
     items: list[dict[str, str | bool]] = []
-    for key, label, target in NAV:
+    previous_group = None
+    for key, label, target, group in NAV:
         try:
             url = reverse(target)
         except NoReverseMatch:  # pragma: no cover - configuration guard
             continue
         active = path == url if url == "/" else path.startswith(url)
-        items.append({"key": key, "label": label, "url": url, "active": active})
+        items.append({
+            "key": key, "label": label, "url": url, "active": active,
+            "group": group if group != previous_group else "",
+        })
+        previous_group = group
     return items
 
 

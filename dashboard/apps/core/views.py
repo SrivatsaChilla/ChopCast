@@ -212,8 +212,22 @@ def overview(request: HttpRequest) -> HttpResponse:
             "feature_count": len(feature_files),
             "split_count": len(splits_result.data or []) if splits_result else 0,
             "capabilities": _safe(adapter.capabilities),
+            "best_model": _best_model(evaluations),
         },
     )
+
+
+def _best_model(evaluations) -> dict | None:
+    """The model with the highest macro-F1, for the overview's headline tile."""
+    scored = [
+        (float(e.metrics["macro_f1"]), e)
+        for e in evaluations or []
+        if e.metrics and isinstance(e.metrics.get("macro_f1"), (int, float))
+    ]
+    if not scored:
+        return None
+    score, record = max(scored, key=lambda pair: pair[0])
+    return {"name": f"{(record.model_kind or 'model').capitalize()} {record.model_version}", "macro_f1": score}
 
 
 def health(request: HttpRequest) -> JsonResponse:

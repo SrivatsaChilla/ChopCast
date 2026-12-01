@@ -112,3 +112,39 @@ def test_load_rules_invalid_combination_strategy(tmp_path: Path) -> None:
 )
 def test_common_pilot_spellings(rules: object, raw: str, want: str) -> None:
     assert map_to_severity(raw, rules) == want
+
+
+@pytest.mark.parametrize(
+    ("raw", "want"),
+    [
+        ("LT", "Light"),
+        ("LITE CHOP", "Light"),
+        ("LT BLO 050", "Light"),
+        ("LTCHOP", "Light"),
+        ("SVR 060-070", "Severe"),
+        ("EXTREME TURB 140 - 165", "Severe"),
+        ("NO TB", "None"),
+        ("NO", "None"),
+        ("MODERATE", "Moderate"),  # still a substring match on MOD
+    ],
+)
+def test_whole_word_and_long_spellings(rules: object, raw: str, want: str) -> None:
+    assert map_to_severity(raw, rules) == want
+
+
+@pytest.mark.parametrize("raw", ["ALT 350", "FLT LVL"])
+def test_lt_does_not_match_inside_words(rules: object, raw: str) -> None:
+    assert map_to_severity(raw, rules) != "Light"
+
+
+@pytest.mark.parametrize("raw", ["LT RIME", "LGT MOD RIME BLO 190", "LT TRACE RIME"])
+def test_icing_only_values_are_skipped(rules: object, raw: str) -> None:
+    assert map_to_severity(raw, rules) is None
+
+
+@pytest.mark.parametrize(
+    ("raw", "want"),
+    [("MOD-SEV CLR AIR TURB", "Severe"), ("LGT CHOP LGT RIME", "Light")],
+)
+def test_turbulence_named_alongside_icing_is_kept(rules: object, raw: str, want: str) -> None:
+    assert map_to_severity(raw, rules) == want

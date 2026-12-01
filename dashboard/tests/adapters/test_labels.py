@@ -32,3 +32,20 @@ def test_missing_database(tmp_path):
     assert result.data is None
     assert result.status.state is SourceState.MISSING
     assert service.raw_value_preview() == []
+
+
+def test_rules_use_whole_words_and_skip_icing(tmp_path):
+    from adapters.labels import _Rules
+
+    path = tmp_path / "labeling.yaml"
+    path.write_text(
+        "version: t\nlight: [LGT]\nsevere: [SEV]\n"
+        "whole_words: {light: [LT]}\n"
+        "icing_words: [RIME]\nturbulence_words: [CHOP]\n",
+        encoding="utf-8",
+    )
+    rules = _Rules(path)
+    assert rules.map("LT")[0] == "Light"
+    assert rules.map("ALT")[0] == "None"  # "LT" inside a word is not a match
+    assert rules.map("LT RIME") == ("Unlabelled", "icing only")
+    assert rules.map("LGT CHOP LGT RIME")[0] == "Light"

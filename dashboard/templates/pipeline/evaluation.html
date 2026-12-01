@@ -1,17 +1,154 @@
 {% extends "base.html" %}
 {% load dashboard_tags %}
 {% block content %}
-<section class="section">
+
+{% if summaries %}
+<form class="perf-picker" method="get" action="{% url 'pipeline:evaluation' %}">
+  <label>Compare
+    <select name="a">{% for r in selectable %}<option value="{{ r.model_id }}"{% if a and r.model_id == a.record.id %} selected{% endif %}>{{ r.model_kind|capfirst }} {{ r.model_version }} (#{{ r.model_id }})</option>{% endfor %}</select>
+  </label>
+  <label>with
+    <select name="b">{% for r in selectable %}<option value="{{ r.model_id }}"{% if b and r.model_id == b.record.id %} selected{% endif %}>{{ r.model_kind|capfirst }} {{ r.model_version }} (#{{ r.model_id }})</option>{% endfor %}</select>
+  </label>
+  <button class="button" type="submit">Compare</button>
+</form>
+
+{% if verdict %}
+<section class="perf-verdict" aria-labelledby="verdict-title">
+  <h2 id="verdict-title">Summary</h2>
+  <ul>{% for line in verdict %}<li>{{ line }}</li>{% endfor %}</ul>
+  {% if a.record.feature_version == b.record.feature_version %}
+  <p class="muted small">Both scored on the same {{ a.test_count|metric }} held-out test reports, which neither model saw while training.</p>
+  {% else %}
+  <p class="banner warning">These models were built from different feature versions ({{ a.record.feature_version|default:"unknown" }} vs {{ b.record.feature_version|default:"unknown" }}): different cleaning or labels, so the scores are not like-for-like.</p>
+  {% endif %}
+</section>
+{% elif summaries|length == 1 %}
+<div class="banner info">Only one trained model so far. Train the other with <code>chopcast train run --version {{ summaries.0.record.model_version }} --kind {% if summaries.0.record.model_kind == "transformer" %}baseline{% else %}transformer{% endif %}</code> to compare them.</div>
+{% endif %}
+
+<section class="perf-cards" aria-label="Headline scores">
+  {% for s in summaries %}
+  <article class="perf-card series-{{ forloop.counter }}">
+    <header><span class="series-swatch" aria-hidden="true"></span><h2>{{ s.name }}</h2><a class="small" href="{% url 'pipeline:evaluation_detail' s.record.id %}">Details →</a></header>
+    <p class="perf-hero"><span class="perf-hero-value">{{ s.macro_f1|metric }}</span><span class="perf-hero-label">macro-F1 <abbr title="The average F1 across the severity classes, so rare Severe reports count as much as common ones. 1.0 is perfect.">(?)</abbr></span></p>
+    <dl class="perf-facts">
+      <dt>Accuracy</dt><dd>{{ s.accuracy|pct }} <span class="muted">of reports right</span></dd>
+      <dt>Weighted F1</dt><dd>{{ s.weighted_f1|metric }}</dd>
+      <dt>Severe caught</dt><dd>{{ s.severe_recall|pct }} <span class="muted">of severe reports</span></dd>
+      <dt>Parameters</dt><dd>{{ s.complexity.parameters|compact_number }}</dd>
+    </dl>
+  </article>
+  {% endfor %}
+</section>
+
+<section class="section" aria-labelledby="by-class-title">
   <div class="section-head">
-    <h2>Persisted metrics</h2>
-    <span class="muted">the dashboard does not evaluate models</span>
-    <a class="button ghost" href="{% url 'pipeline:evaluation_compare' %}">Compare two models</a>
+    <div><h2 id="by-class-title">Scores by severity class</h2><p class="muted small">How well each model does on each kind of report. Higher is better; 1.0 is perfect.</p></div>
+    <div class="segmented" role="group" aria-label="Metric">
+      <button type="button" class="is-active" data-metric="f1" aria-pressed="true">F1</button>
+      <button type="button" data-metric="precision" aria-pressed="false">Precision</button>
+      <button type="button" data-metric="recall" aria-pressed="false">Recall</button>
+    </div>
+  </div>
+  <p class="muted small metric-help" data-help="f1">F1 balances precision and recall: a model only scores high if it is both careful and thorough.</p>
+  <p class="muted small metric-help" data-help="precision" hidden>Precision: when the model says "Moderate", how often is it really Moderate?</p>
+  <p class="muted small metric-help" data-help="recall" hidden>Recall: of all the truly Moderate reports, how many did the model find?</p>
+  <div class="panel chart-box"><canvas id="perf-chart" role="img" aria-label="Per-class scores for each model; the same numbers are in the table below"></canvas></div>
+  {{ chart|json_script:"perf-chart-data" }}
+  <details class="tech-details">
+    <summary>Show as a table</summary>
+    <div class="table-wrap">
+      <table>
+        <caption class="sr-only">Per-class precision, recall and F1 for each model</caption>
+        <thead><tr><th scope="col">Class</th><th scope="col">Model</th><th scope="col" class="num">Precision</th><th scope="col" class="num">Recall</th><th scope="col" class="num">F1</th><th scope="col" class="num">Test reports</th></tr></thead>
+        <tbody>{% for s in summaries %}{% for row in s.classes %}<tr><td><span class="badge {{ row.label|severity_class }}">{{ row.label }}</span></td><td>{{ s.name }}</td><td class="num">{{ row.precision|metric }}</td><td class="num">{{ row.recall|metric }}</td><td class="num">{{ row.f1|metric }}</td><td class="num">{{ row.support|metric }}</td></tr>{% endfor %}{% endfor %}</tbody>
+      </table>
+    </div>
+  </details>
+</section>
+
+<section class="section" aria-labelledby="mistakes-title">
+  <div class="section-head"><div><h2 id="mistakes-title">Where each model goes wrong</h2><p class="muted small">Each row is what the pilot actually reported; the columns show what the model said. Rows add up to 100%, and the outlined diagonal is the correct answers.</p></div></div>
+  <div class="perf-matrices">
+    {% for m in matrices %}
+    <figure class="panel perf-matrix series-{{ forloop.counter }}">
+      <figcaption><span class="series-swatch" aria-hidden="true"></span>{{ m.summary.name }}</figcaption>
+      {% if m.rows %}
+      <div class="table-wrap">
+        <table class="heat">
+          <caption class="sr-only">{{ m.summary.name }}: share of each actual class predicted as each class</caption>
+          <thead><tr><th scope="col"><span class="muted small">actual ↓ predicted →</span></th>{% for label in m.labels %}<th scope="col">{{ label }}</th>{% endfor %}</tr></thead>
+          <tbody>
+            {% for row in m.rows %}
+            <tr>
+              <th scope="row">{{ row.actual }}<span class="muted small">{{ row.total|metric }}</span></th>
+              {% for cell in row.cells %}<td class="heat-cell{% if cell.correct %} is-correct{% endif %}{% if cell.share > 0.5 %} is-strong{% endif %}" style="--share: {{ cell.share|floatformat:3 }}" title="{{ cell.count|metric }} of {{ row.total|metric }} {{ row.actual }} reports were predicted {{ cell.predicted }}">{{ cell.share|pct }}<span>{{ cell.count|metric }}</span></td>{% endfor %}
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+      {% else %}<p class="muted">No confusion matrix saved for this model.</p>{% endif %}
+    </figure>
+    {% endfor %}
+  </div>
+</section>
+
+{% if complexity_rows %}
+<section class="section" aria-labelledby="complexity-title">
+  <div class="section-head"><div><h2 id="complexity-title">Model complexity</h2><p class="muted small">What each model costs to train, store and run, measured on this Mac during training.</p></div></div>
+  <div class="table-wrap panel">
+    <table class="perf-complexity">
+      <caption class="sr-only">Complexity of each model</caption>
+      <thead><tr><th scope="col">Measure</th><th scope="col" class="num"><span class="series-swatch s1" aria-hidden="true"></span>{{ a.name }}</th><th scope="col" class="num"><span class="series-swatch s2" aria-hidden="true"></span>{{ b.name }}</th><th scope="col">Difference</th></tr></thead>
+      <tbody>
+        {% for row in complexity_rows %}
+        <tr>
+          <th scope="row">{{ row.label }}<span class="muted small">{{ row.hint }}</span></th>
+          <td class="num">{% if row.unit == "bytes" %}{{ row.a|human_bytes }}{% elif row.unit == "seconds" %}{{ row.a|duration }}{% else %}{{ row.a|compact_number }}{% endif %}</td>
+          <td class="num">{% if row.unit == "bytes" %}{{ row.b|human_bytes }}{% elif row.unit == "seconds" %}{{ row.b|duration }}{% else %}{{ row.b|compact_number }}{% endif %}</td>
+          <td>{% if row.ratio %}{{ row.larger }} is <strong>{{ row.ratio }}</strong> {% if row.unit == "seconds" %}slower{% else %}larger{% endif %}{% else %}<span class="muted">not recorded; retrain to measure</span>{% endif %}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</section>
+{% endif %}
+
+{% if agreement %}
+<section class="section" aria-labelledby="h2h-title">
+  <div class="section-head"><div><h2 id="h2h-title">Head to head</h2><p class="muted small">The same {{ agreement.total|metric }} test reports, checked one by one.</p></div></div>
+  <div class="panel">
+    <div class="h2h-bar" role="img" aria-label="Both right {{ agreement.both_right|percent_of:agreement.total }}, only {{ a.name }} right {{ agreement.only_a|percent_of:agreement.total }}, only {{ b.name }} right {{ agreement.only_b|percent_of:agreement.total }}, both wrong {{ agreement.both_wrong|percent_of:agreement.total }}">
+      <span class="h2h-both" style="flex: {{ agreement.both_right }}" title="Both right: {{ agreement.both_right|metric }}"></span>
+      <span class="h2h-a" style="flex: {{ agreement.only_a }}" title="Only {{ a.name }} right: {{ agreement.only_a|metric }}"></span>
+      <span class="h2h-b" style="flex: {{ agreement.only_b }}" title="Only {{ b.name }} right: {{ agreement.only_b|metric }}"></span>
+      <span class="h2h-wrong" style="flex: {{ agreement.both_wrong }}" title="Both wrong: {{ agreement.both_wrong|metric }}"></span>
+    </div>
+    <ul class="h2h-legend">
+      <li><span class="legend-dot h2h-both" aria-hidden="true"></span>Both right <strong>{{ agreement.both_right|metric }}</strong> <span class="muted">{{ agreement.both_right|percent_of:agreement.total }}</span></li>
+      <li><span class="legend-dot h2h-a" aria-hidden="true"></span>Only {{ a.name }} right <strong>{{ agreement.only_a|metric }}</strong> <span class="muted">{{ agreement.only_a|percent_of:agreement.total }}</span></li>
+      <li><span class="legend-dot h2h-b" aria-hidden="true"></span>Only {{ b.name }} right <strong>{{ agreement.only_b|metric }}</strong> <span class="muted">{{ agreement.only_b|percent_of:agreement.total }}</span></li>
+      <li><span class="legend-dot h2h-wrong" aria-hidden="true"></span>Both wrong <strong>{{ agreement.both_wrong|metric }}</strong> <span class="muted">{{ agreement.both_wrong|percent_of:agreement.total }}</span></li>
+    </ul>
+    <p class="small muted">Only the reports where exactly one model is right say which model is better. McNemar's test on those gives p = {{ agreement.p_value|floatformat:4 }}{% if agreement.p_value < 0.05 %}, so the gap is unlikely to be chance{% else %}, so the gap could easily be chance{% endif %}.</p>
+  </div>
+</section>
+{% endif %}
+{% endif %}
+
+<section class="section" aria-labelledby="all-title">
+  <div class="section-head">
+    <h2 id="all-title">All trained models</h2>
+    <a class="button ghost" href="{% url 'pipeline:evaluation_compare' %}">Compare any two (table)</a>
   </div>
   {% if rows %}
   <div class="table-wrap">
     <table class="data-table">
       <caption class="sr-only">Model evaluation summary</caption>
-      <thead><tr><th scope="col">ID</th><th scope="col">Model</th><th scope="col">Kind</th><th scope="col">Feature</th><th scope="col" class="num">Accuracy</th><th scope="col" class="num">Macro F1</th><th scope="col" class="num">Weighted F1</th><th scope="col" class="num">Samples</th><th scope="col">Source</th><th scope="col">Warnings</th><th scope="col"></th></tr></thead>
+      <thead><tr><th scope="col">ID</th><th scope="col">Model</th><th scope="col">Kind</th><th scope="col">Feature</th><th scope="col" class="num">Accuracy</th><th scope="col" class="num">Macro F1</th><th scope="col" class="num">Weighted F1</th><th scope="col" class="num">Test reports</th><th scope="col">Warnings</th><th scope="col"></th></tr></thead>
       <tbody>
         {% for row in rows %}
         <tr>
@@ -23,16 +160,22 @@
           <td class="num">{{ row.numbers.macro_f1|metric }}</td>
           <td class="num">{{ row.numbers.weighted_f1|metric }}</td>
           <td class="num">{{ row.numbers.n_samples|metric }}</td>
-          <td><span class="badge state-info">{{ row.record.source }}</span></td>
           <td>{% if row.record.warnings %}<span class="badge state-warning">{{ row.record.warnings|length }}</span>{% else %}<span class="badge state-ok">none</span>{% endif %}</td>
-          <td><a href="{% url 'pipeline:evaluation_detail' row.record.model_id %}">Detail →</a></td>
+          <td><a href="{% url 'pipeline:evaluation_detail' row.record.model_id %}">Details →</a></td>
         </tr>
         {% endfor %}
       </tbody>
     </table>
   </div>
   {% else %}
-    {% include "partials/empty_state.html" with title="No persisted evaluation found" message="There are no registry models with metrics. Evaluation is not run by the dashboard." issues="ISS-087" %}
+    {% include "partials/empty_state.html" with title="No trained models yet" message="Train one with: chopcast train run --version v1 --kind baseline" %}
   {% endif %}
 </section>
+{% endblock %}
+
+{% block extra_scripts %}
+{% if summaries %}
+<script src="/static/vendor/chartjs/4.4.7/chart.umd.js" defer></script>
+<script src="/static/js/performance.js" defer></script>
+{% endif %}
 {% endblock %}

@@ -2,7 +2,7 @@
 # A change here is a content-breaking change that requires a new feature store version.
 # See docs/CONFIGURATION.md §4.1 and docs/ML_ARCHITECTURE.md §4.
 
-version: v2
+version: v3
 
 # Raw turbulence values that map to each severity class.
 # Matching is case-insensitive substring; longest match wins.
@@ -14,14 +14,15 @@ none:
   - "NONE"
   - "SMTH"
   - "NO TURB"
+  - "NO TB"
 
 light:
   - "LGT CHOP"
   - "LGT"
   - "LIGHT CHOP"
   - "LIGHT"
-  # Common pilot spellings seen in AWC data. Bare "LT" is left out on purpose:
-  # substring matching would also hit "ALT" and "FLT".
+  # Common pilot spellings seen in AWC data. Bare "LT" is under whole_words below:
+  # as a substring it would also hit "ALT" and "FLT".
   - "LT CHOP"
   - "LT CHP"
   - "LT TURB"
@@ -31,6 +32,9 @@ light:
   - "CONT LT"
   - "LGHT"
   - "LHT"
+  - "LITE"
+  - "LTCHOP"
+  - "LTTURB"
 
 moderate:
   - "OCNL MOD"
@@ -45,6 +49,20 @@ severe:
   - "EXTRM"
   - "SEVERE"
   - "SEV"
+  - "EXTREME"
+
+# Short words matched only as whole words, so "LT" hits "LT CHOP" but not
+# "ALT"/"FLT", and "SVR" does not hit "SVRL" (several).
+whole_words:
+  none: ["NO"]
+  light: ["LT", "LIT"]
+  severe: ["SVR"]
+
+# Pilots sometimes put icing in the turbulence field ("LT RIME" = light rime
+# icing). Such a value is dropped from training instead of being labeled, unless
+# it also names turbulence ("LGT CHOP LGT RIME"). Both lists are whole words.
+icing_words: ["RIME", "RME", "ICE", "ICG", "ICING", "MXD"]
+turbulence_words: ["CHOP", "CHP", "TURB", "TB", "CAT", "BUMP", "BUMPS"]
 
 # When a raw value matches multiple classes, pick:
 #   "max"    - the higher severity (recommended)

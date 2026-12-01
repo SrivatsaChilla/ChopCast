@@ -38,6 +38,11 @@ def _status(
     return SourceStatus(key=key, label=label, state=state, detail=detail, path=path, provenance=provenance)
 
 
+def _word(word: str) -> re.Pattern[str]:
+    """Whole-word match, as in chopcast.labeling.rules: "LT" but not "ALT"."""
+    return re.compile(rf"(?<![A-Z]){re.escape(str(word))}(?![A-Z])", re.IGNORECASE)
+
+
 class _Rules:
     def __init__(self, path: Path) -> None:
         self.path = path
@@ -46,6 +51,8 @@ class _Rules:
         self.combination = "max"
         self.chop_only = "light"
         self.unknown = "none"
+        self.icing: tuple[re.Pattern[str], ...] = ()
+        self.turbulence_words: tuple[re.Pattern[str], ...] = ()
         self.error: str | None = None
         self._load()
 
@@ -55,6 +62,7 @@ class _Rules:
             if not isinstance(data, dict):
                 raise ValueError("labeling rules must be a mapping")
             self.version = str(data.get("version")) if data.get("version") else None
+            words = data.get("whole_words") or {}
             for key, label in (
                 ("none", "None"),
                 ("light", "Light"),
@@ -66,8 +74,10 @@ class _Rules:
                     (str(p), re.compile(re.escape(str(p)), re.IGNORECASE))
                     for p in raw
                     if str(p).strip()
-                )
+                ) + tuple((str(w), _word(w)) for w in (words.get(key) or []) if str(w).strip())
                 self.patterns[label] = compiled
+            self.icing = tuple(_word(w) for w in data.get("icing_words") or [])
+            self.turbulence_words = tuple(_word(w) for w in data.get("turbulence_words") or [])
             self.combination = str(data.get("combination_strategy") or "max")
             self.chop_only = str(data.get("chop_only_label") or "light")
             self.unknown = str(data.get("unknown_strategy") or "none")
@@ -81,6 +91,11 @@ class _Rules:
         upper = raw.upper()
         if upper == "CHOP":
             return ("Light" if self.chop_only == "light" else "None"), "chop_only"
+        # Same rule as chopcast.labeling.mapper: an icing-only value is not a turbulence label.
+        if any(p.search(upper) for p in self.icing) and not any(
+            p.search(upper) for p in self.turbulence_words
+        ):
+            return "Unlabelled", "icing only"
         hits: list[tuple[str, str]] = []
         for label, patterns in self.patterns.items():
             for pattern, compiled in patterns:

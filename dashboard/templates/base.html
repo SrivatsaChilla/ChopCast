@@ -14,16 +14,15 @@
   <aside class="sidebar" id="sidebar" aria-label="Primary navigation">
     <div class="brand">
       <span class="brand-mark" aria-hidden="true">CC</span>
-      <span class="brand-text"><strong>ChopCast</strong><small>read-only dashboard</small></span>
+      <span class="brand-text"><strong>ChopCast</strong><small>Turbulence from pilot reports</small></span>
     </div>
     <div class="sidebar-meta">
-      {% if profile %}<span class="badge state-info">{{ profile }}</span>{% else %}<span class="badge">no profile</span>{% endif %}
+      {% if profile %}<span class="badge state-info">{{ profile }}</span>{% endif %}
       <span class="badge state-ok">read-only</span>
     </div>
     <nav class="nav">
-      <p class="nav-group">Pipeline</p>
       {% for item in nav_items %}
-        {% if item.key == "maps" %}<p class="nav-group">Operate</p>{% endif %}
+        {% if item.group %}<p class="nav-group">{{ item.group }}</p>{% endif %}
         <a class="nav-link{% if item.active %} is-active{% endif %}" href="{{ item.url }}"{% if item.active %} aria-current="page"{% endif %}>{{ item.label }}</a>
       {% endfor %}
     </nav>
