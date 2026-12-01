@@ -106,7 +106,8 @@ def process(
     *,
     default_label: str = "None",
 ) -> FeatureRow | None:
-    """Run the pipeline on one raw report. Returns `None` on parse failure.
+    """Run the pipeline on one raw report. Returns `None` on parse failure,
+    or when the turbulence field only describes icing (no usable label).
 
     Accepts either a `RawReport` (Protocol) or a plain dict with the
     same keys. Dicts are wrapped in the `_RowLike` adapter that the
@@ -139,6 +140,8 @@ def process(
     # whatever the raw row carried.
     turbulence = parsed.turbulence if parsed.turbulence is not None else None
     label = map_to_severity(turbulence, deps.rules)
+    if label is None:  # the turbulence field only describes icing; no usable label
+        return None
     # If the labeler produced the configured default for unknown, but
     # we have explicit "default_label" from the labeling config, prefer
     # the default for rows that produced nothing.

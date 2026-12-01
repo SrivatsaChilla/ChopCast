@@ -45,7 +45,7 @@ def _matched_severities(
     return hits
 
 
-def map_to_severity(value: str | None, rules: LabelingRules) -> Severity:
+def map_to_severity(value: str | None, rules: LabelingRules) -> Severity | None:
     """Map a raw turbulence value (the `/TB` block) to a severity class.
 
     - Empty / None -> "None" (with WARNING so we can spot drift).
@@ -53,6 +53,8 @@ def map_to_severity(value: str | None, rules: LabelingRules) -> Severity:
       `rules.chop_only_label`.
     - No match -> `rules.unknown_strategy` ("None" by default).
     - Multiple matches -> `combine(..., rules.combination_strategy)`.
+    - Icing-only value ("LT RIME") -> `None` (Python None): not a turbulence
+      report, so the caller should drop it rather than guess a class.
     """
     if value is None or not str(value).strip():
         return "None"
@@ -62,6 +64,10 @@ def map_to_severity(value: str | None, rules: LabelingRules) -> Severity:
     # "CHOP" alone (no severity prefix) goes to chop_only_label.
     if upper.strip() == "CHOP":
         return "Light" if rules.chop_only_label == "light" else "None"
+
+    if _matches(raw, rules.icing_patterns) and not _matches(raw, rules.turbulence_word_patterns):
+        log.info("labeling.icing_not_turbulence", value=raw)
+        return None
 
     hits = _matched_severities(raw, rules)
     if not hits:

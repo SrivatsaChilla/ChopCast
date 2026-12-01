@@ -29,6 +29,22 @@ from chopcast.errors import LeakageError
 # begins when stripping a tagged block.
 _FIELD_TAG_RE = re.compile(r"\s*/([A-Z]{2,3})\b")
 
+# The bulletin header before the first field ("DCA UUA /OV ...") names the
+# report type. AWC marks urgent reports "UUA", and most urgent reports are
+# Severe, so leaving the type in the text hands the model the answer.
+_REPORT_TYPE_RE = re.compile(r"\bUU?A\b", re.IGNORECASE)
+
+
+def _header_end(text: str) -> int:
+    """Where the header stops: the first field tag, or 0 if there is none."""
+    match = _FIELD_TAG_RE.search(text)
+    return match.start() if match else 0
+
+
+def _strip_report_type(text: str) -> str:
+    end = _header_end(text)
+    return _REPORT_TYPE_RE.sub(" ", text[:end]) + text[end:]
+
 
 def _build_strip_patterns(fields: Iterable[str]) -> list[re.Pattern[str]]:
     """Compile one regex per field tag we need to strip.
@@ -64,9 +80,10 @@ def clean_text(raw_text: str, config: CleanerConfig) -> str:
         raise ValueError("raw_text must not be None")
     text = raw_text
 
-    # Step 1: drop each configured field block.
+    # Step 1: drop each configured field block, and the report type (UA/UUA).
     for pat in _build_strip_patterns(config.strip_fields):
         text = pat.sub(" ", text)
+    text = _strip_report_type(text)
 
     # Step 2: optional lowercase. We default to True because TF-IDF and
     # most transformer tokenisers are case-insensitive, and lowercasing
@@ -89,6 +106,9 @@ def clean_text(raw_text: str, config: CleanerConfig) -> str:
             raise LeakageError(
                 f"cleaned text still contains leakage tag {tag!r}: {text[:80]!r}"
             )
+
+    if _REPORT_TYPE_RE.search(text[: _header_end(text.upper())]):
+        raise LeakageError(f"cleaned text still names the report type: {text[:80]!r}")
 
     return text
 
