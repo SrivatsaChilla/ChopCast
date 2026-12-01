@@ -18,7 +18,7 @@ from adapters.schema_probe import schema_diff
 from adapters.types import SourceState
 from apps.geo.views import SEVERITY_COLORS
 from apps.pipeline.performance import build as build_performance
-from apps.pipeline.report_summary import export_record, raw_json_value, summarize
+from apps.pipeline.report_summary import export_record, raw_json_value, summarize, with_severity
 from apps.core.params import (
     get_date,
     get_float,
@@ -70,11 +70,11 @@ def data(request: HttpRequest) -> HttpResponse:
             "summary_status": summary_result.status if summary_result else None,
             "quality": quality_result.data if quality_result else None,
             "variants": variants_result.data if variants_result else None,
-            "recent": recent_result.data if recent_result else None,
+            "recent": with_severity(recent_result.data, _safe(adapter.labels.rules)) if recent_result and recent_result.data else None,
             "recent_status": recent_result.status if recent_result else None,
             "runs": runs_result.data if runs_result else None,
             "rejected": rejected_result.data if rejected_result else None,
-            "profile": profile,
+            "schema_profile": profile,
             "diff": schema_diff(profile) if profile else None,
             "labels": labels_result.data if labels_result else None,
             "source": {
@@ -93,7 +93,7 @@ def reports(request: HttpRequest) -> HttpResponse:
     params = request.GET
     filters = ReportFilters(
         q=get_str(params, "q", max_len=200),
-        report_type=get_str(params, "report_type", allowed=_report_types(adapter)),
+        report_type=get_str(params, "report_type", "pilot", allowed=_report_types(adapter) | {"pilot", "all"}),
         label_layer=get_str(params, "label_layer", "any", allowed={"any", "primary", "secondary", "combined"}),
         label=get_str(params, "label", allowed=_label_values(adapter)),
         date_from=get_date(params, "date_from"),
@@ -109,12 +109,14 @@ def reports(request: HttpRequest) -> HttpResponse:
     default = adapter.settings.page_size
     size = page_size(params, default, adapter.settings.max_page_size)
     result = _safe(lambda: adapter.reports.list_reports(filters, page=page_number(params), page_size=size))
+    rules = _safe(adapter.labels.rules)
+    items = result.data.items if result and result.data else ()
     context = {
         "page_title": "Reports",
         "filters": filters,
         "result": result,
         "page_obj": result.data if result else None,
-        "rows": result.data.items if result and result.data else (),
+        "rows": with_severity(items, rules),
         "status": result.status if result else None,
         "report_types": sorted(_report_types(adapter)),
         "label_values": sorted(_label_values(adapter)),
@@ -402,7 +404,7 @@ def registry(request: HttpRequest) -> HttpResponse:
             "status": models_result.status if models_result else None,
             "promotions": promotions_result.data if promotions_result else None,
             "current": current_result.data if current_result else None,
-            "profile": profile,
+            "schema_profile": profile,
             "registry_path": str(adapter.settings.registry_db),
         },
     )

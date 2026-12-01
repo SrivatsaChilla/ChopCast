@@ -63,6 +63,8 @@ class AdapterSettings:
     cache_seconds: int
     tile_url: str
     allow_downloads: bool
+    # Set when the raw DB is a copy of only the newest N days (chopcast dashboard --days N).
+    window_days: int | None = None
 
     @classmethod
     def from_env(cls, root: Path | None = None) -> "AdapterSettings":
@@ -113,6 +115,7 @@ class AdapterSettings:
             cache_seconds=_env_int("CHOPCAST_DASHBOARD_CACHE_SECONDS", 10, 0, 3600),
             tile_url=os.environ.get("CHOPCAST_DASHBOARD_TILE_URL", "").strip(),
             allow_downloads=_env_bool("CHOPCAST_DASHBOARD_ALLOW_DOWNLOADS", True),
+            window_days=_env_int("CHOPCAST_DASHBOARD_WINDOW_DAYS", 0, 0, 3650) or None,
         )
 
     def is_within_root(self, path: Path) -> bool:

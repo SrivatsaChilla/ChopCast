@@ -437,7 +437,9 @@ class ReportService:
         if f.q:
             clauses.append("(hash LIKE ? ESCAPE '\\' OR raw_text LIKE ? ESCAPE '\\')")
             params.extend([_like(f.q), _like(f.q)])
-        if f.report_type and "report_type" in columns:
+        if f.report_type == "pilot" and "report_type" in columns:
+            clauses.append("report_type IN ('PIREP', 'Urgent PIREP')")
+        elif f.report_type not in ("", "all") and "report_type" in columns:
             clauses.append("report_type = ?")
             params.append(f.report_type)
         if f.label_layer == "primary":

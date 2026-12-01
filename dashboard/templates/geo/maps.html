@@ -7,75 +7,68 @@
 {% endblock %}
 {% block content %}
 
-<section class="section">
-  <div class="section-head">
-    <h2>Map</h2>
-    <span class="muted">{{ provenance|default:"source unknown" }} {% if tile_url %}<span class="badge state-warning">online tiles</span>{% else %}<span class="badge state-ok">offline basemap</span>{% endif %}</span>
-  </div>
-
-  <div class="map-summary">
-    <span><strong>{{ data.total_matching|default:"0" }}</strong> matching</span>
-    <span><strong>{{ data.plottable|default:"0" }}</strong> plottable</span>
-    <span><strong>{{ data.invalid_coords|default:"0" }}</strong> invalid coordinates</span>
-    <span><strong>{{ data.returned|default:"0" }}</strong> returned</span>
-    {% if data.truncated %}<span class="badge state-warning">truncated at {{ map_max_points }}</span>{% endif %}
-  </div>
+<section class="section map-head">
+  <p class="map-summary" aria-live="polite">
+    <span><strong>{{ data.total_matching|default:"0" }}</strong> reports match</span>
+    <span id="map-status">Loading the map…</span>
+    {% if data.invalid_coords %}<span>{{ data.invalid_coords }} without usable coordinates</span>{% endif %}
+  </p>
 
   <form class="filter-bar map-filters" method="get" action="{% url 'geo:maps' %}" id="map-filters">
-    <label>From<input type="date" name="date_from" value="{{ filters.date_from }}" id="date-from"></label>
-    <label>To<input type="date" name="date_to" value="{{ filters.date_to }}" id="date-to"></label>
     <span class="preset-group" aria-label="Date presets">
       <button type="button" class="button ghost small" data-days="1">24h</button>
       <button type="button" class="button ghost small" data-days="7">7d</button>
       <button type="button" class="button ghost small" data-days="30">30d</button>
       <button type="button" class="button ghost small" data-days="all">all</button>
     </span>
-    <label>Alt preset
-      <select id="alt-preset">
-        <option value="">custom</option>
-        <option value="0,10000">surface–10k</option>
-        <option value="10000,20000">10k–20k</option>
-        <option value="20000,30000">20k–30k</option>
-        <option value="30000,40000">30k–40k</option>
-        <option value="40000,">40k+</option>
-      </select>
-    </label>
-    <label>Alt min<input type="number" name="alt_min" value="{{ filters.alt_min|default_if_none:'' }}" step="500" id="alt-min"></label>
-    <label>Alt max<input type="number" name="alt_max" value="{{ filters.alt_max|default_if_none:'' }}" step="500" id="alt-max"></label>
-    <label>Layer
-      <select name="label_layer">
-        <option value="combined"{% if filters.label_layer == "combined" %} selected{% endif %}>combined (derived)</option>
-        <option value="primary"{% if filters.label_layer == "primary" %} selected{% endif %}>primary (turbulence)</option>
-        <option value="secondary"{% if filters.label_layer == "secondary" %} selected{% endif %}>secondary (turbulence_2)</option>
-        <option value="all"{% if filters.label_layer == "all" %} selected{% endif %}>all rows</option>
-      </select>
-    </label>
-    <label>Class
+    <label>Severity
       <select name="label">
         <option value="">all</option>
         {% for class in classes %}<option value="{{ class }}"{% if label_class == class %} selected{% endif %}>{{ class }}</option>{% endfor %}
       </select>
     </label>
-    <label>Report type
-      <select name="report_type"{% if not report_types %} disabled title="This view has no report_type column"{% endif %}>
-        <option value="">any</option>
-        {% for value in report_types %}<option value="{{ value }}"{% if filters.report_type == value %} selected{% endif %}>{{ value }}</option>{% endfor %}
-      </select>
-    </label>
     <input type="hidden" name="view" id="map-view" value="{{ map_view|default:'3d' }}">
     <input type="hidden" name="model" id="map-model" value="{{ prediction_model.id|default:'' }}">
-    <label class="grow">Text<input type="search" name="q" value="{{ filters.q }}" placeholder="raw text or hash"></label>
     <div class="filter-actions">
       <button type="submit" class="button">Apply</button>
       <a class="button ghost" href="{% url 'geo:maps' %}">Reset</a>
       <button type="button" class="button ghost" id="filter-view"{% if map_view != "2d" %} hidden{% endif %}>Filter to current view</button>
     </div>
-    <span class="filter-note" id="map-status" aria-live="polite"></span>
+    <details class="tech-details map-more"{% if filters.date_from or filters.date_to or filters.alt_min is not None or filters.alt_max is not None or filters.report_type or filters.q or filters.label_layer != "combined" %} open{% endif %}>
+      <summary>More filters (dates, altitude, report type, text)</summary>
+      <div class="map-more-grid">
+        <label>From<input type="date" name="date_from" value="{{ filters.date_from }}" id="date-from"></label>
+        <label>To<input type="date" name="date_to" value="{{ filters.date_to }}" id="date-to"></label>
+        <label>Altitude
+          <select id="alt-preset">
+            <option value="">custom</option>
+            <option value="0,10000">surface–10k ft</option>
+            <option value="10000,20000">10k–20k ft</option>
+            <option value="20000,30000">20k–30k ft</option>
+            <option value="30000,40000">30k–40k ft</option>
+            <option value="40000,">40k ft and up</option>
+          </select>
+        </label>
+        <label>Min altitude (ft)<input type="number" name="alt_min" value="{{ filters.alt_min|default_if_none:'' }}" step="500" id="alt-min"></label>
+        <label>Max altitude (ft)<input type="number" name="alt_max" value="{{ filters.alt_max|default_if_none:'' }}" step="500" id="alt-max"></label>
+        <label>Labels from
+          <select name="label_layer">
+            <option value="combined"{% if filters.label_layer == "combined" %} selected{% endif %}>combined (default)</option>
+            <option value="primary"{% if filters.label_layer == "primary" %} selected{% endif %}>primary</option>
+            <option value="secondary"{% if filters.label_layer == "secondary" %} selected{% endif %}>secondary</option>
+            <option value="all"{% if filters.label_layer == "all" %} selected{% endif %}>all rows</option>
+          </select>
+        </label>
+        <label>Report type
+          <select name="report_type"{% if not report_types %} disabled title="This view has no report_type column"{% endif %}>
+            <option value="">any</option>
+            {% for value in report_types %}<option value="{{ value }}"{% if filters.report_type == value %} selected{% endif %}>{{ value|report_kind }}</option>{% endfor %}
+          </select>
+        </label>
+        <label class="grow">Text<input type="search" name="q" value="{{ filters.q }}" placeholder="raw text or hash"></label>
+      </div>
+    </details>
   </form>
-
-  {% if data.warnings %}
-    {% for warning in data.warnings %}<div class="banner warning">{{ warning }}</div>{% endfor %}
-  {% endif %}
 </section>
 
 <div class="map-layout">
@@ -85,31 +78,32 @@
       <button type="button" class="button ghost small" data-view="2d" aria-pressed="{% if map_view == '2d' %}true{% else %}false{% endif %}">2D map</button>
     </div>
     <div id="globe" class="map globe"{% if map_view == "2d" %} hidden{% endif %}>
-      <canvas tabindex="0" role="img" aria-label="3D globe of turbulence reports. Drag or use arrow keys to rotate, Shift+drag or Page Up/Down to tilt, scroll or plus/minus to zoom. A points table follows below."></canvas>
+      <canvas tabindex="0" role="img" aria-label="3D globe of turbulence reports. Drag or use arrow keys to rotate, Shift+drag or Page Up/Down to tilt, Ctrl+scroll, or click then scroll, or plus/minus to zoom. A table of these reports follows below."></canvas>
       <div class="globe-popup" hidden></div>
     </div>
     <div id="map" class="map" role="application" aria-label="Interactive turbulence map. A points table follows below."{% if map_view != "2d" %} hidden{% endif %}></div>
-    <p class="muted small" id="globe-hint"{% if map_view == "2d" %} hidden{% endif %}>Drag to rotate, Shift+drag to tilt, scroll to zoom, click a point for details. Each report floats at its altitude above the surface, exaggerated so flight levels are visible.</p>
-    <p class="muted small">Markers use the same severity colours as the pipeline map. The basemap is a vendored Natural Earth outline; no tile requests are made unless a tile URL is configured.</p>
+    <p class="muted small" id="globe-hint"{% if map_view == "2d" %} hidden{% endif %}>Drag to rotate, Shift+drag to tilt, Ctrl+scroll (or click, then scroll) to zoom, click a point for details. Each report floats at its altitude, exaggerated so flight levels are visible. Severe reports are drawn on top and larger.</p>
+    <p class="muted small">Data: {{ provenance|default:"source unknown" }}. {% if tile_url %}Uses online map tiles.{% else %}Offline outline map, no tile requests.{% endif %}</p>
   </section>
 
   <aside class="map-side">
     <div class="panel">
-      <div class="section-head compact"><h3>Legend</h3><span class="muted">mapped classes</span></div>
+      <div class="section-head compact"><h3>Severity</h3><span class="muted">reports</span></div>
       <ul class="legend">
         {% for class in classes %}
-        <li><span class="legend-dot" style="background: {{ colors|get_item:class }}"></span>{{ class }}<span class="num">{{ class_counts|get_item:class|default:"0" }}</span></li>
+        <li><span class="legend-dot dot-{{ class|lower }}" aria-hidden="true"></span>{{ class }}<span class="num">{{ class_counts|get_item:class|default:"0" }}</span></li>
         {% endfor %}
-        <li><span class="legend-dot" style="background: {{ colors|get_item:'Unlabelled' }}"></span>Unlabelled<span class="num">{{ class_counts|get_item:'Unlabelled'|default:"0" }}</span></li>
+        {% if class_counts|get_item:'Unlabelled' %}<li><span class="legend-dot dot-unlabelled" aria-hidden="true"></span>No turbulence stated<span class="num">{{ class_counts|get_item:'Unlabelled' }}</span></li>{% endif %}
       </ul>
-      <p class="muted small">The canonical label layer is an open decision (<a href="{% url 'core:issues' %}#iss-003">ISS-003</a>). This page shows each layer.</p>
     </div>
     <div class="panel">
       <div class="section-head compact"><h3>Layers</h3></div>
       <label class="check"><input type="checkbox" id="show-markers" checked> Markers</label>
-      <label class="check"><input type="checkbox" id="show-clusters"> Clusters</label>
-      <label class="check"><input type="checkbox" id="show-heat"> Heatmap</label>
-      <p class="muted small">Clusters are used automatically above 500 points when markers are enabled. Clusters and heatmap apply to the 2D map only.</p>
+      <div id="layers-2d"{% if map_view != "2d" %} hidden{% endif %}>
+        <label class="check"><input type="checkbox" id="show-clusters"> Clusters</label>
+        <label class="check"><input type="checkbox" id="show-heat"> Heatmap</label>
+        <p class="muted small">Clusters switch on by themselves above 500 points.</p>
+      </div>
     </div>
     <div class="panel">
       <div class="section-head compact"><h3>Actual vs predicted</h3></div>
@@ -131,42 +125,36 @@
       <p class="muted small">Train a model with <code>chopcast train run</code> to compare actual and predicted severity here.</p>
       {% endif %}
     </div>
-    <div class="panel">
-      <div class="section-head compact"><h3>Generated files</h3><a href="{% url 'geo:map_files' %}">Browse</a></div>
-      <p class="muted small">{{ map_files|length }} HTML file(s) found. Generated folium maps may need internet for assets (<a href="{% url 'core:issues' %}#iss-084">ISS-084</a>). This map does not.</p>
-    </div>
   </aside>
 </div>
 
 <section class="section">
   <div class="section-head">
-    <h2>Points</h2>
-    <span class="muted">{{ page_obj.total|default:"0" }} plottable rows · table paginated independently</span>
+    <h2>Reports on the map</h2>
+    <span class="muted">{{ page_obj.total|default:"0" }} with coordinates</span>
   </div>
   {% if page_obj.items %}
   <div class="table-wrap">
     <table class="data-table">
-      <caption class="sr-only">Map points</caption>
-      <thead><tr><th scope="col">Hash</th><th scope="col">Observed</th><th scope="col">Type</th><th scope="col">Altitude</th><th scope="col">Aircraft</th><th scope="col">Primary</th><th scope="col">Secondary</th><th scope="col">Combined</th></tr></thead>
+      <caption class="sr-only">Reports on the map</caption>
+      <thead><tr><th scope="col">Observed</th><th scope="col">Severity</th><th scope="col">Type</th><th scope="col" class="num">Altitude (ft)</th><th scope="col">Aircraft</th><th scope="col">Report text</th></tr></thead>
       <tbody>
-        {% for point in page_obj.items %}
+        {% for point in page_obj.items %}{% with level=label_map|get_item:point.label_combined %}
         <tr>
-          <td class="mono small"><a href="{% url 'pipeline:report_detail' point.hash %}">{{ point.hash|slice:12 }}…</a>{% if point.suspicious %} <span class="badge state-warning" title="0,0 coordinates">suspect</span>{% endif %}</td>
-          <td class="mono small">{{ point.obs_time|slice:19|default:"—" }}</td>
-          <td>{{ point.report_type|default:"—" }}</td>
+          <td class="nowrap"><a href="{% url 'pipeline:report_detail' point.hash %}" title="Open report {{ point.hash }}">{{ point.obs_time|when }}</a>{% if point.suspicious %} <span class="badge state-warning" title="Reported at 0,0">check location</span>{% endif %}</td>
+          <td>{% if level and level != "Unlabelled" %}<span class="badge {{ level|severity_class }}">{{ level }}</span>{% else %}<span class="muted">—</span>{% endif %}</td>
+          <td>{{ point.report_type|report_kind }}</td>
           <td class="num">{{ point.altitude|floatformat:0|default:"—" }}</td>
           <td>{{ point.aircraft|default:"—" }}</td>
-          <td>{% if point.label_primary %}<span class="badge {{ point.label_primary|severity_class }}">{{ point.label_primary }}</span>{% else %}<span class="muted">—</span>{% endif %}</td>
-          <td>{% if point.label_secondary %}<span class="badge {{ point.label_secondary|severity_class }}">{{ point.label_secondary }}</span>{% else %}<span class="muted">—</span>{% endif %}</td>
-          <td>{% if point.label_combined %}<span class="badge {{ point.label_combined|severity_class }}">{{ point.label_combined }}</span>{% else %}<span class="muted">—</span>{% endif %}</td>
+          <td class="truncate mono small" title="{{ point.raw_text }}">{{ point.raw_text|default:"(empty)"|truncatechars:90 }}</td>
         </tr>
-        {% endfor %}
+        {% endwith %}{% endfor %}
       </tbody>
     </table>
   </div>
   {% include "partials/pagination.html" %}
   {% else %}
-    {% include "partials/empty_state.html" with title="No points to show" message="No trainable rows with valid coordinates match the current filters." hint="Try the 'all rows' layer or clear the date range." %}
+    {% include "partials/empty_state.html" with title="No reports to show" message="No reports with valid coordinates match the current filters." hint="Clear the date range or pick 'all rows' under More filters." %}
   {% endif %}
 </section>
 

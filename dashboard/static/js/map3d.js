@@ -211,9 +211,12 @@
         var lat = f.geometry.coordinates[1], lon = f.geometry.coordinates[0];
         var top = project(lat, lon, lift(f.properties && f.properties.altitude), cam);
         if (occluded(top)) return;
-        items.push({ f: f, top: top, base: project(lat, lon, 1, cam) });
+        var rank = window.ChopcastMap.rankFor ? window.ChopcastMap.rankFor(f.properties || {}) : 0;
+        items.push({ f: f, top: top, base: project(lat, lon, 1, cam), rank: rank });
       });
-      items.sort(function (a, b) { return a.top.z - b.top.z; });  // far first
+      // Least severe first so Severe lands on top; far before near within a level.
+      items.sort(function (a, b) { return (a.rank - b.rank) || (a.top.z - b.top.z); });
+      var ring = css("--surface", "#ffffff");
       items.forEach(function (it) {
         var color = window.ChopcastMap.colorFor(it.f.properties || {});
         if (!color) return;
@@ -224,8 +227,12 @@
           ctx.globalAlpha = depth * 0.45; ctx.strokeStyle = color; ctx.lineWidth = 1;
           ctx.beginPath(); ctx.moveTo(b.x, b.y); ctx.lineTo(t.x, t.y); ctx.stroke();
         }
+        var d = it.rank === 4 ? dot * 1.7 : it.rank === 0 ? dot * 0.7 : dot;
         ctx.globalAlpha = depth; ctx.fillStyle = color;
-        ctx.beginPath(); ctx.arc(t.x, t.y, dot, 0, 2 * Math.PI); ctx.fill();
+        ctx.beginPath(); ctx.arc(t.x, t.y, d, 0, 2 * Math.PI); ctx.fill();
+        if (it.rank === 4) {  // a surface ring keeps Severe distinct where points overlap
+          ctx.strokeStyle = ring; ctx.lineWidth = 1; ctx.stroke();
+        }
         drawn.push({ x: t.x, y: t.y, f: it.f });
       });
       ctx.globalAlpha = 1;
@@ -302,6 +309,9 @@
     });
     canvas.addEventListener("pointercancel", function () { drag = null; });
     canvas.addEventListener("wheel", function (e) {
+      // Zoom only on purpose (Ctrl/Cmd+scroll, trackpad pinch, or after clicking the globe);
+      // otherwise the wheel scrolls the page past the map.
+      if (!(e.ctrlKey || e.metaKey || document.activeElement === canvas)) return;
       e.preventDefault();
       view.zoom = clamp(view.zoom * Math.exp(-e.deltaY * 0.0015), MIN_ZOOM, MAX_ZOOM);
       hidePopup();
@@ -332,6 +342,7 @@
     var hint = document.getElementById("globe-hint");
     var viewInput = document.getElementById("map-view");
     var filterView = document.getElementById("filter-view");
+    var layers2d = document.getElementById("layers-2d");  // clusters and heatmap are 2D-only
     document.querySelectorAll(".view-toggle [data-view]").forEach(function (button) {
       button.addEventListener("click", function () {
         var is3d = button.getAttribute("data-view") === "3d";
@@ -342,6 +353,7 @@
         if (hint) hint.hidden = !is3d;
         if (mapNode) mapNode.hidden = is3d;
         if (filterView) filterView.hidden = is3d;  // bbox filtering is a 2D feature
+        if (layers2d) layers2d.hidden = is3d;
         if (viewInput) viewInput.value = is3d ? "3d" : "2d";
         if (is3d) resize();
         else if (window.ChopcastMap) window.ChopcastMap.show2d();
@@ -358,6 +370,7 @@
       redraw();
     }
     document.addEventListener("chopcast:map-points", takePoints);
+    document.addEventListener("chopcast:theme", redraw);
     takePoints();
 
     fetch(config.world_url)

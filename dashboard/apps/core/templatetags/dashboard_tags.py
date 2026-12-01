@@ -8,6 +8,8 @@ from urllib.parse import urlencode
 
 from django import template
 
+from apps.pipeline import report_summary
+
 register = template.Library()
 
 SEVERITY_CSS = {
@@ -89,6 +91,18 @@ def human_bytes(value: Any) -> str:
             return f"{number:.0f} {unit}" if unit == "B" else f"{number:.1f} {unit}"
         number /= 1024
     return f"{number:.1f} TB"
+
+
+@register.filter
+def report_kind(value: Any) -> str:
+    """AWC type -> plain words ("Urgent PIREP" -> "Urgent pilot report")."""
+    return report_summary.report_kind(str(value) if value else None) or "—"
+
+
+@register.filter
+def when(value: Any) -> str:
+    """ISO time -> "Nov 22, 2026 · 16:45 UTC"."""
+    return report_summary.when(str(value) if value else None) or "—"
 
 
 @register.filter
@@ -192,6 +206,7 @@ def short(value: Any, length: int = 12) -> str:
 
 @register.filter
 def state_class(value: Any) -> str:
+    value = getattr(value, "value", value)  # SourceState enum -> "ok", "missing", ...
     text = str(value or "").lower()
     return f"state-{text}" if text else "state-empty"
 

@@ -25,12 +25,13 @@ from apps.core.params import (
 
 log = logging.getLogger(__name__)
 
+# Fallbacks only: the map reads the theme's --sev-* CSS tokens, which change in dark mode.
 SEVERITY_COLORS = {
-    "None": "#2f6fed",
-    "Light": "#1f9d55",
-    "Moderate": "#d97706",
-    "Severe": "#dc2626",
-    "Unlabelled": "#6b7280",
+    "None": "#9aa3ad",
+    "Light": "#f2a27a",
+    "Moderate": "#d95b3c",
+    "Severe": "#a51f2b",
+    "Unlabelled": "#cfd5dc",
 }
 LABEL_CLASSES = ("None", "Light", "Moderate", "Severe")
 
@@ -71,7 +72,7 @@ def _model_id(request: HttpRequest) -> int | None:
 def maps(request: HttpRequest) -> HttpResponse:
     adapter = getattr(request, "adapter", None)
     if adapter is None:
-        return render(request, "geo/maps.html", {"page_title": "Maps"})
+        return render(request, "geo/maps.html", {"page_title": "Turbulence map"})
     filters, label_class = _filters(request, adapter)
     size = page_size(request.GET, adapter.settings.page_size, adapter.settings.max_page_size)
     page = page_number(request.GET)
@@ -115,11 +116,12 @@ def maps(request: HttpRequest) -> HttpResponse:
         request,
         "geo/maps.html",
         {
-            "page_title": "Maps",
+            "page_title": "Turbulence map",
             "filters": filters,
             "label_class": label_class,
             "class_counts": counts,
             "colors": SEVERITY_COLORS,
+            "label_map": label_map,
             "classes": LABEL_CLASSES,
             "result": result,
             "map_status": result.status if result else None,

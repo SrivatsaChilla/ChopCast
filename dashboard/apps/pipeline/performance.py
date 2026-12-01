@@ -16,6 +16,7 @@ from adapters.performance import (
 from adapters.types import EvaluationRecord
 
 SIGNIFICANCE = 0.05  # McNemar p below this counts as a real difference
+SEVERE_GAP = 0.10  # severe-recall difference worth a sentence of its own
 
 
 def pick_pair(records: list[EvaluationRecord], a_id: int | None, b_id: int | None) -> list[EvaluationRecord]:
@@ -86,6 +87,13 @@ def verdict(a: ModelSummary, b: ModelSummary, agree: Agreement | None) -> list[s
             lines.append(
                 f"{best.name} is more accurate: macro-F1 {best.macro_f1:.3f} vs {other.macro_f1:.3f}."
             )
+    # Catching severe turbulence is the research question, so a big gap there is said outright.
+    sa, sb = a.severe_recall, b.severe_recall
+    if sa is not None and sb is not None and abs(sa - sb) >= SEVERE_GAP:
+        best, other = (a, b) if sa > sb else (b, a)
+        lines.append(
+            f"{best.name} catches {max(sa, sb):.0%} of severe reports; {other.name} catches {min(sa, sb):.0%}."
+        )
     if agree:
         if agree.p_value < SIGNIFICANCE and agree.only_a != agree.only_b:
             winner = a.name if agree.only_a > agree.only_b else b.name

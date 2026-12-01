@@ -5,8 +5,8 @@
 {% if not current %}
 <div class="banner warning"><strong>No production model.</strong> The registry has {{ models|length }} model(s) but no promotion tagged <code>production</code>.</div>
 {% endif %}
-{% if profile.stray_raw_tables %}
-<div class="banner warning"><strong>Registry contains raw-data tables:</strong> <span class="mono">{{ profile.stray_raw_tables|join:", " }}</span>. <a href="{% url 'core:issues' %}#iss-005">ISS-005</a></div>
+{% if schema_profile.stray_raw_tables %}
+<div class="banner warning"><strong>Registry contains raw-data tables:</strong> <span class="mono">{{ schema_profile.stray_raw_tables|join:", " }}</span>. <a href="{% url 'core:issues' %}#iss-005">ISS-005</a></div>
 {% endif %}
 
 <section class="section">
@@ -61,13 +61,13 @@
 </section>
 
 <section class="section">
-  <div class="section-head"><h2>Registry schema</h2><span class="muted">{{ profile.state|default:"unknown" }}</span></div>
+  <div class="section-head"><h2>Registry schema</h2><span class="muted">{{ schema_profile.state|default:"unknown" }}</span></div>
   <dl class="facts panel">
     <dt>Path</dt><dd class="mono small wrap">{{ registry_path }}</dd>
-    <dt>Tables</dt><dd class="mono small">{{ profile.tables|join:", "|default:"—" }}</dd>
-    <dt>models table</dt><dd>{{ profile.has_models|yesno_icon }}</dd>
-    <dt>promotions table</dt><dd>{{ profile.has_promotions|yesno_icon }}</dd>
-    <dt>Stray raw tables</dt><dd class="mono small">{{ profile.stray_raw_tables|join:", "|default:"none" }}</dd>
+    <dt>Tables</dt><dd class="mono small">{{ schema_profile.tables|join:", "|default:"—" }}</dd>
+    <dt>models table</dt><dd>{{ schema_profile.has_models|yesno_icon }}</dd>
+    <dt>promotions table</dt><dd>{{ schema_profile.has_promotions|yesno_icon }}</dd>
+    <dt>Stray raw tables</dt><dd class="mono small">{{ schema_profile.stray_raw_tables|join:", "|default:"none" }}</dd>
   </dl>
 </section>
 {% endblock %}

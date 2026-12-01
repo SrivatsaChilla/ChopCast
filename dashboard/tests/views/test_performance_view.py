@@ -70,9 +70,36 @@ def test_page_compares_baseline_with_transformer(client, full_root):
     assert "Baseline demo-baseline" in page and "Transformer demo-transformer" in page
     assert "66,000× the parameters" in page  # plain-language verdict
     assert "66.0M" in page and "1.0K" in page  # complexity table
-    assert "Only Transformer demo-transformer right" in page  # head to head
+    assert "Only Demo-transformer right" in page  # head to head; no "Transformer demo-transformer"
 
 
 def test_page_without_complexity_says_how_to_get_it(client):
     page = client.get("/evaluation/").content.decode()
     assert "retrain to measure" in page
+
+
+def test_model_name_does_not_repeat_the_kind():
+    from adapters.performance import ModelSummary, Complexity
+    from adapters.types import ModelRecord
+
+    def name(kind, version):
+        record = ModelRecord(1, version, kind, "v2", "", None, "", "", True, None)
+        return ModelSummary(record, None, None, None, None, (), None, Complexity(None, None, None, None, None)).name
+
+    assert name("baseline", "v2") == "Baseline v2"
+    assert name("transformer", "demo-transformer") == "Demo-transformer"
+
+
+def test_summary_calls_out_a_model_that_misses_severe_reports():
+    from adapters.evaluation import ClassRow
+    from adapters.performance import Complexity, ModelSummary
+    from adapters.types import ModelRecord
+    from apps.pipeline.performance import verdict
+
+    def summary(kind, macro, severe):
+        record = ModelRecord(1, "v2", kind, "v2", "", None, "", "", True, None)
+        rows = (ClassRow("Severe", 0.5, severe, 0.5, 110),)
+        return ModelSummary(record, 0.5, macro, 0.5, 100, rows, None, Complexity(None, None, None, None, None))
+
+    lines = verdict(summary("baseline", 0.459, 0.49), summary("transformer", 0.415, 0.0), None)
+    assert "Baseline v2 catches 49% of severe reports; Transformer v2 catches 0%." in lines
