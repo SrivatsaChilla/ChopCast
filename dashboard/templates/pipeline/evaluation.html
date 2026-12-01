@@ -17,10 +17,14 @@
 <section class="perf-verdict" aria-labelledby="verdict-title">
   <h2 id="verdict-title">Summary</h2>
   <ul>{% for line in verdict %}<li>{{ line }}</li>{% endfor %}</ul>
+  {% if a.record.feature_version == b.record.feature_version %}
   <p class="muted small">Both scored on the same {{ a.test_count|metric }} held-out test reports, which neither model saw while training.</p>
+  {% else %}
+  <p class="banner warning">These models were built from different feature versions ({{ a.record.feature_version|default:"unknown" }} vs {{ b.record.feature_version|default:"unknown" }}): different cleaning or labels, so the scores are not like-for-like.</p>
+  {% endif %}
 </section>
 {% elif summaries|length == 1 %}
-<div class="banner info">Only one trained model so far. Train the other with <code>chopcast train run --version v1 --kind {% if summaries.0.record.model_kind == "transformer" %}baseline{% else %}transformer{% endif %}</code> to compare them.</div>
+<div class="banner info">Only one trained model so far. Train the other with <code>chopcast train run --version {{ summaries.0.record.model_version }} --kind {% if summaries.0.record.model_kind == "transformer" %}baseline{% else %}transformer{% endif %}</code> to compare them.</div>
 {% endif %}
 
 <section class="perf-cards" aria-label="Headline scores">

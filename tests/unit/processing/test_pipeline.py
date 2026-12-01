@@ -150,3 +150,13 @@ def test_build_dataset_writes_versioned_jsonl(tmp_path: Path) -> None:
         record = json.loads(line)
         assert "severity_label" in record
         assert "/TB" not in record["clean_text"]
+
+def test_process_drops_icing_only_turbulence_field(deps: object) -> None:
+    # "LT RIME" is light rime icing filed under /TB: no turbulence label to learn from.
+    assert process(_row(raw_text="UA /OV SFO /TB LT RIME"), deps) is None
+
+
+def test_process_strips_urgent_report_marker(deps: object) -> None:
+    feature = process(_row(raw_text="SFO UUA /OV SFO /TB SEV"), deps)
+    assert feature is not None and feature.severity_label == "Severe"
+    assert "uua" not in feature.clean_text.lower().split()
