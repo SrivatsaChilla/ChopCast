@@ -4,17 +4,30 @@ Subcommands:
   config show [--section X]    print the effective config
   config validate              check the config and exit
   paths                        print the resolved paths
+  dashboard [--days N]         refresh data and start the dashboard
 """
 
 from __future__ import annotations
 
 import sys
+from pathlib import Path
 from typing import Any, NoReturn
 
 import click
 import yaml
 
 from chopcast.config import Settings
+from chopcast.dashboard_launch import (
+    DEFAULT_DAYS,
+    LaunchError,
+    dashboard_env,
+    describe,
+    enter_repo_root,
+    exec_server,
+    snapshot,
+    window_is_current,
+    windowed_copy,
+)
 from chopcast.errors import ChopcastError, ConfigError
 from chopcast.logging import configure as configure_logging
 
@@ -169,6 +182,62 @@ def paths() -> None:
     for name, path in rows:
         exists = "ok" if path.exists() else "missing"
         click.echo(f"  {name:<{width}}  {str(path):<60}  [{exists}]")
+
+
+@root.command(
+    "dashboard",
+    help="Start the dashboard. By default it shows a fast copy of the newest days of data.",
+)
+@click.option("--port", default=8000, show_default=True, help="Port to listen on.")
+@click.option("--host", default="127.0.0.1", show_default=True, help="Address to listen on.")
+@click.option(
+    "--days",
+    default=DEFAULT_DAYS,
+    show_default=True,
+    help="Show only the newest N days (fast). 0 = everything (slow on a big database).",
+)
+@click.option(
+    "--refresh-from",
+    envvar="CHOPCAST_LIVE_DB",
+    type=click.Path(path_type=Path, dir_okay=False),
+    help="Live collector database to copy into data/raw first (or set CHOPCAST_LIVE_DB).",
+)
+@click.option("--profile", default=None, help="Configuration profile to use.")
+def dashboard_command(port: int, host: str, days: int, refresh_from: Path | None, profile: str | None) -> None:
+    try:
+        enter_repo_root()
+        settings = Settings.load(profile)
+        configure_logging(settings.logging)
+        p = settings.to_paths()
+        raw_db = p.raw_db_path
+        if refresh_from:
+            click.echo(f"Copying {refresh_from} -> {raw_db} ...")
+            snapshot(refresh_from, raw_db)
+        if not raw_db.is_file():
+            raise LaunchError(
+                f"No database at {raw_db}. Copy the collector's database in with "
+                "--refresh-from PATH (or set CHOPCAST_LIVE_DB)."
+            )
+        shown = raw_db
+        if days > 0:
+            shown = raw_db.with_name("recent.db")
+            if window_is_current(raw_db, shown, days):
+                click.echo(f"Using the {days}-day copy at {shown} (up to date).")
+            else:
+                click.echo(f"Building a fast copy of the newest {days} days ...")
+                windowed_copy(raw_db, shown, days)
+        count, newest = describe(shown)
+        click.echo(f"Data: {count:,} reports, newest {newest or 'unknown'}")
+        if not p.registry_db_path.is_file():
+            click.echo("No trained model yet. Train one: chopcast train run --version v1 --kind baseline")
+        click.echo(f"Dashboard: http://{host}:{port}  (Ctrl+C to stop)")
+        exec_server(p.root_path, dashboard_env(p.root_path, shown, p.registry_db_path, days), host, port)
+    except ConfigError as e:
+        click.echo(f"config error: {e}", err=True)
+        sys.exit(2)
+    except LaunchError as e:
+        click.echo(str(e), err=True)
+        sys.exit(1)
 
 
 def main() -> NoReturn:

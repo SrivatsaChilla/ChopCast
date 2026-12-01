@@ -34,6 +34,29 @@ chopcast-collector status
 pytest
 ```
 
+### Train a model and look at it in the dashboard
+
+```bash
+pip install -e dashboard                                   # once: the dashboard needs Django
+
+chopcast train run --version v1 --kind baseline            # a few minutes
+chopcast train run --version v1 --kind transformer         # ~1 hour on a laptop GPU; optional
+
+chopcast dashboard                                         # opens on http://127.0.0.1:8000
+```
+
+`chopcast dashboard` is the only command you need to see your data. By default it shows a fast copy of the
+newest 3 days of reports (the full database makes the map take minutes) and says so on every page.
+
+| Want to... | Run |
+|---|---|
+| Pull in the latest data from the running collector first | `chopcast dashboard --refresh-from "<path to the collector's pireps.db>"` (or set `CHOPCAST_LIVE_DB` once) |
+| Show more or fewer days | `chopcast dashboard --days 7` |
+| Show everything (slow) | `chopcast dashboard --days 0` |
+| Use another port | `chopcast dashboard --port 8770` |
+
+It works from any folder. The first launch after new data takes about a minute to build the copy; later launches start at once.
+
 > **Important:** if this repo lives under a cloud-sync folder (OneDrive, Dropbox, iCloud, Google Drive), set `CHOPCAST_PATHS__ROOT` in `.env` to a non-synced location. SQLite + sync clients interact badly. See [ADR-0006](docs/adr/0006-no-onedrive.md).
 
 ## Project idea

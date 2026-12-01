@@ -24,13 +24,13 @@ def _safe(callable_, default=None):
         return default
 
 
-def overview(request: HttpRequest) -> HttpResponse:
+def pipeline_health(request: HttpRequest) -> HttpResponse:
     adapter = getattr(request, "adapter", None)
     if adapter is None:
         return render(
             request,
-            "core/overview.html",
-            {"page_title": "Overview", "adapter_error": getattr(request, "adapter_error", "adapter unavailable")},
+            "core/pipeline_health.html",
+            {"page_title": "Pipeline health", "adapter_error": getattr(request, "adapter_error", "adapter unavailable")},
         )
 
     summary_result = _safe(adapter.reports.summary)
@@ -195,9 +195,9 @@ def overview(request: HttpRequest) -> HttpResponse:
 
     return render(
         request,
-        "core/overview.html",
+        "core/pipeline_health.html",
         {
-            "page_title": "Overview",
+            "page_title": "Pipeline health",
             "summary": summary,
             "summary_status": summary_result.status if summary_result else None,
             "labels": labels,
@@ -212,7 +212,32 @@ def overview(request: HttpRequest) -> HttpResponse:
             "feature_count": len(feature_files),
             "split_count": len(splits_result.data or []) if splits_result else 0,
             "capabilities": _safe(adapter.capabilities),
+        },
+    )
+
+
+def overview(request: HttpRequest) -> HttpResponse:
+    """Plain-language landing page: four headline numbers and the main tasks."""
+    adapter = getattr(request, "adapter", None)
+    if adapter is None:
+        return render(
+            request,
+            "core/overview.html",
+            {"page_title": "Overview", "adapter_error": getattr(request, "adapter_error", "adapter unavailable")},
+        )
+    summary_result = _safe(adapter.reports.summary)
+    evaluations_result = _safe(adapter.evaluation.list_evaluations)
+    summary = summary_result.data if summary_result else None
+    evaluations = evaluations_result.data if evaluations_result else None
+    by_type = summary.by_type if summary else {}
+    return render(
+        request,
+        "core/overview.html",
+        {
+            "page_title": "Overview",
+            "summary": summary,
             "best_model": _best_model(evaluations),
+            "pilot_reports": sum(n for kind, n in by_type.items() if "PIREP" in kind.upper()),
         },
     )
 

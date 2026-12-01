@@ -31,11 +31,13 @@
   {% for s in summaries %}
   <article class="perf-card series-{{ forloop.counter }}">
     <header><span class="series-swatch" aria-hidden="true"></span><h2>{{ s.name }}</h2><a class="small" href="{% url 'pipeline:evaluation_detail' s.record.id %}">Details →</a></header>
-    <p class="perf-hero"><span class="perf-hero-value">{{ s.macro_f1|metric }}</span><span class="perf-hero-label">macro-F1 <abbr title="The average F1 across the severity classes, so rare Severe reports count as much as common ones. 1.0 is perfect.">(?)</abbr></span></p>
+    <div class="perf-hero">
+      <p class="perf-stat"><span class="perf-hero-value">{{ s.macro_f1|metric }}</span><span class="perf-hero-label">macro-F1, the average score over the 4 severity classes (1.0 is perfect)</span></p>
+      <p class="perf-stat"><span class="perf-hero-value">{{ s.severe_recall|pct }}</span><span class="perf-hero-label">of severe reports caught</span></p>
+    </div>
     <dl class="perf-facts">
-      <dt>Accuracy</dt><dd>{{ s.accuracy|pct }} <span class="muted">of reports right</span></dd>
+      <dt>Accuracy</dt><dd>{{ s.accuracy|pct }} <span class="muted">of all reports right</span></dd>
       <dt>Weighted F1</dt><dd>{{ s.weighted_f1|metric }}</dd>
-      <dt>Severe caught</dt><dd>{{ s.severe_recall|pct }} <span class="muted">of severe reports</span></dd>
       <dt>Parameters</dt><dd>{{ s.complexity.parameters|compact_number }}</dd>
     </dl>
   </article>
@@ -73,16 +75,16 @@
   <div class="perf-matrices">
     {% for m in matrices %}
     <figure class="panel perf-matrix series-{{ forloop.counter }}">
-      <figcaption><span class="series-swatch" aria-hidden="true"></span>{{ m.summary.name }}</figcaption>
+      <figcaption><span class="series-swatch" aria-hidden="true"></span>{{ m.summary.name }}<span class="muted small heat-key">rows: what the pilot reported · columns: what the model said</span></figcaption>
       {% if m.rows %}
       <div class="table-wrap">
         <table class="heat">
           <caption class="sr-only">{{ m.summary.name }}: share of each actual class predicted as each class</caption>
-          <thead><tr><th scope="col"><span class="muted small">actual ↓ predicted →</span></th>{% for label in m.labels %}<th scope="col">{{ label }}</th>{% endfor %}</tr></thead>
+          <thead><tr><th scope="col"><span class="sr-only">Pilot reported</span></th>{% for label in m.labels %}<th scope="col"><span class="long-label">{{ label }}</span><span class="short-label">{% if label == "Moderate" %}Mod{% elif label == "Light" %}Lgt{% elif label == "Severe" %}Sev{% else %}{{ label|slice:":4" }}{% endif %}</span></th>{% endfor %}</tr></thead>
           <tbody>
             {% for row in m.rows %}
             <tr>
-              <th scope="row">{{ row.actual }}<span class="muted small">{{ row.total|metric }}</span></th>
+              <th scope="row"><span class="long-label">{{ row.actual }}</span><span class="short-label">{% if row.actual == "Moderate" %}Mod{% elif row.actual == "Light" %}Lgt{% elif row.actual == "Severe" %}Sev{% else %}{{ row.actual|slice:":4" }}{% endif %}</span><span class="muted small">{{ row.total|metric }}</span></th>
               {% for cell in row.cells %}<td class="heat-cell{% if cell.correct %} is-correct{% endif %}{% if cell.share > 0.5 %} is-strong{% endif %}" style="--share: {{ cell.share|floatformat:3 }}" title="{{ cell.count|metric }} of {{ row.total|metric }} {{ row.actual }} reports were predicted {{ cell.predicted }}">{{ cell.share|pct }}<span>{{ cell.count|metric }}</span></td>{% endfor %}
             </tr>
             {% endfor %}
@@ -108,7 +110,7 @@
           <th scope="row">{{ row.label }}<span class="muted small">{{ row.hint }}</span></th>
           <td class="num">{% if row.unit == "bytes" %}{{ row.a|human_bytes }}{% elif row.unit == "seconds" %}{{ row.a|duration }}{% else %}{{ row.a|compact_number }}{% endif %}</td>
           <td class="num">{% if row.unit == "bytes" %}{{ row.b|human_bytes }}{% elif row.unit == "seconds" %}{{ row.b|duration }}{% else %}{{ row.b|compact_number }}{% endif %}</td>
-          <td>{% if row.ratio %}{{ row.larger }} is <strong>{{ row.ratio }}</strong> {% if row.unit == "seconds" %}slower{% else %}larger{% endif %}{% else %}<span class="muted">not recorded; retrain to measure</span>{% endif %}</td>
+          <td>{% if row.ratio %}<span class="series-swatch {% if row.larger == a.name %}s1{% else %}s2{% endif %}" aria-hidden="true"></span><strong>{{ row.ratio }} {% if row.unit == "seconds" %}slower{% else %}larger{% endif %}</strong> <span class="muted small">{{ row.larger }}</span>{% else %}<span class="muted">not recorded; retrain to measure</span>{% endif %}</td>
         </tr>
         {% endfor %}
       </tbody>

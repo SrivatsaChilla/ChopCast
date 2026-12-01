@@ -43,10 +43,10 @@
       <dt>Path</dt><dd class="mono small wrap">{{ source.path }}</dd>
       <dt>Size</dt><dd>{{ source.size|human_bytes }}</dd>
       <dt>Modified</dt><dd class="mono small">{{ source.mtime|slice:19 }}</dd>
-      <dt>Schema</dt><dd><span class="badge state-{{ profile.state }}">{{ profile.state }}</span></dd>
-      <dt>Migrations</dt><dd>{{ profile.schema_migrations|join:", "|default:"none" }}</dd>
-      <dt>Runs shape</dt><dd>{{ profile.runs_shape|default:"unknown" }}</dd>
-      <dt>Trainable predicate</dt><dd>{{ profile.trainable_predicate }}</dd>
+      <dt>Schema</dt><dd><span class="badge state-{{ schema_profile.state }}">{{ schema_profile.state }}</span></dd>
+      <dt>Migrations</dt><dd>{{ schema_profile.schema_migrations|join:", "|default:"none" }}</dd>
+      <dt>Runs shape</dt><dd>{{ schema_profile.runs_shape|default:"unknown" }}</dd>
+      <dt>Trainable predicate</dt><dd>{{ schema_profile.trainable_predicate }}</dd>
     </dl>
   </section>
 </div>
@@ -110,10 +110,10 @@
   </section>
 </div>
 
-{% if profile.views %}
+{% if schema_profile.views %}
 <section class="section">
   <div class="section-head"><h2>View definitions</h2><span class="muted">from sqlite_master</span></div>
-  {% for name, sql in profile.views.items %}
+  {% for name, sql in schema_profile.views.items %}
     <details class="json-viewer"><summary class="mono">{{ name }}</summary>{% include "partials/sql_block.html" with sql=sql %}</details>
   {% endfor %}
 </section>

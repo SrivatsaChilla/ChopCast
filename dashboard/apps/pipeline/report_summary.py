@@ -75,6 +75,11 @@ def severity(row: ReportRow, rules: Any) -> str:
         return "Unlabelled"
 
 
+def with_severity(rows: Any, rules: Any) -> list[dict[str, Any]]:
+    """Pair each row with its severity, for the shared reports table."""
+    return [{"row": row, "severity": severity(row, rules)} for row in rows or ()]
+
+
 def summarize(row: ReportRow, rules: Any) -> dict[str, Any]:
     level = severity(row, rules)
     altitude = f"{row.altitude:,.0f} ft" if row.altitude is not None else None

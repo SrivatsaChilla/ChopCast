@@ -8,6 +8,7 @@ app_name = "core"
 
 urlpatterns = [
     path("", views.overview, name="overview"),
+    path("pipeline/", views.pipeline_health, name="pipeline_health"),
     path("healthz/", views.health, name="health"),
     path("system/", views.system, name="system"),
     path("issues/", views.issues, name="issues"),

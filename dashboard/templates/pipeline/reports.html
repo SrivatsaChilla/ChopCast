@@ -14,8 +14,9 @@
     </label>
     <label>Type
       <select name="report_type">
-        <option value="">any</option>
-        {% for value in report_types %}<option value="{{ value }}"{% if filters.report_type == value %} selected{% endif %}>{{ value }}</option>{% endfor %}
+        <option value="pilot"{% if filters.report_type == "pilot" %} selected{% endif %}>Pilot reports</option>
+        <option value="all"{% if filters.report_type == "all" or filters.report_type == "" %} selected{% endif %}>All types</option>
+        {% for value in report_types %}<option value="{{ value }}"{% if filters.report_type == value %} selected{% endif %}>{{ value|report_kind }}</option>{% endfor %}
       </select>
     </label>
     <label>Layer
@@ -26,7 +27,7 @@
         <option value="combined"{% if filters.label_layer == "combined" %} selected{% endif %}>combined</option>
       </select>
     </label>
-    <label>Label
+    <label>Severity
       <select name="label">
         <option value="">any</option>
         {% for value in label_values %}<option value="{{ value }}"{% if filters.label == value %} selected{% endif %}>{{ value }}</option>{% endfor %}
@@ -66,6 +67,6 @@
 </section>
 
 <div id="reports-results">
-  {% include "pipeline/_reports_table.html" with rows=page_obj.items %}
+  {% include "pipeline/_reports_table.html" %}
 </div>
 {% endblock %}

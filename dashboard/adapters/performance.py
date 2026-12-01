@@ -48,8 +48,11 @@ class ModelSummary:
 
     @property
     def name(self) -> str:
-        kind = (self.record.model_kind or "model").capitalize()
-        return f"{kind} {self.record.model_version}".strip()
+        kind = self.record.model_kind or "model"
+        version = self.record.model_version or ""
+        if kind.lower() in version.lower():  # the version already names the kind
+            return version[:1].upper() + version[1:]
+        return f"{kind.capitalize()} {version}".strip()
 
     @property
     def severe_recall(self) -> float | None:

@@ -24,16 +24,43 @@
   var MISTAKE_COLOR = "#db2777";
   var MATCH_COLOR = "#9aa4b2";
 
+  // Severity colours come from the theme (--sev-* in dashboard.css), so dark mode gets
+  // its own steps. Read once, refreshed when the colour scheme changes.
+  var SEV_TOKENS = { None: "--sev-none", Light: "--sev-light", Moderate: "--sev-moderate", Severe: "--sev-severe", Unlabelled: "--sev-unknown" };
+  var RANK = { Unlabelled: 0, None: 1, Light: 2, Moderate: 3, Severe: 4 };
+  var palette = null;
+  function sevColor(label) {
+    if (!palette) {
+      var style = getComputedStyle(document.documentElement);
+      palette = {};
+      Object.keys(SEV_TOKENS).forEach(function (key) {
+        palette[key] = style.getPropertyValue(SEV_TOKENS[key]).trim() || config.colors[key];
+      });
+    }
+    return palette[label] || palette.Unlabelled;
+  }
+
+  function colourMode() {
+    var select = document.getElementById("colour-by");
+    return select ? select.value : "actual";
+  }
+
+  // Draw order and size: the more severe a point, the later (on top) and bigger it is drawn.
+  function rankFor(props, layer) {
+    var mode = colourMode();
+    if (mode === "mistakes") return props.predicted && props.predicted !== props.predicted_actual ? 4 : 1;
+    return RANK[mode === "predicted" ? props.predicted : labelFor(props, layer)] || 0;
+  }
+
   // Colour for the "Colour by" control; null means "don't draw this point".
   function colorFor(props, layer) {
-    var select = document.getElementById("colour-by");
-    var mode = select ? select.value : "actual";
-    if (mode === "predicted") return config.colors[props.predicted] || config.colors.Unlabelled;
+    var mode = colourMode();
+    if (mode === "predicted") return sevColor(props.predicted);
     if (mode === "mistakes") {
       if (!props.predicted) return null;  // the model never saw this report
       return props.predicted === props.predicted_actual ? MATCH_COLOR : MISTAKE_COLOR;
     }
-    return config.colors[labelFor(props, layer)] || config.colors.Unlabelled;
+    return sevColor(labelFor(props, layer));
   }
 
   window.addEventListener("DOMContentLoaded", function () {
@@ -57,7 +84,13 @@
       .then(function (world) {
         if (!world) return;
         window.L.geoJSON(world, {
-          style: { color: "#b8c2cc", weight: 0.5, fillColor: "#dfe5ea", fillOpacity: 1 }
+          style: function () {
+            var style = getComputedStyle(document.documentElement);
+            return {
+              color: style.getPropertyValue("--border").trim() || "#b8c2cc", weight: 0.5,
+              fillColor: style.getPropertyValue("--surface-2").trim() || "#dfe5ea", fillOpacity: 1
+            };
+          }
         }).addTo(map);
       })
       .catch(function () { /* the map still works without the outline */ });
@@ -162,13 +195,17 @@
     function render() {
       if (markers) map.removeLayer(markers);
       var group = markerGroup();
-      points.forEach(function (feature) {
+      var ordered = points.slice().sort(function (a, b) {
+        return rankFor(a.properties || {}, layerName) - rankFor(b.properties || {}, layerName);
+      });
+      ordered.forEach(function (feature) {
         var coords = feature.geometry.coordinates;
         var props = feature.properties || {};
         var color = colorFor(props, layerName);
         if (!color) return;
+        var rank = rankFor(props, layerName);
         var options = {
-          radius: 6,
+          radius: rank === 4 ? 8 : rank === 0 ? 4 : 6,
           color: color,
           weight: 1,
           fillColor: color,
@@ -195,12 +232,22 @@
       }
     }
 
+    function quantile(sorted, q) {
+      return sorted[Math.min(sorted.length - 1, Math.max(0, Math.floor(q * (sorted.length - 1))))];
+    }
+
+    // Fit to where most reports are (2nd-98th percentile), so a few far-away reports
+    // over the oceans don't zoom the map out to the whole world.
     function fitToPoints() {
       if (!points.length) return;
-      var bounds = window.L.latLngBounds(points.map(function (feature) {
-        return [feature.geometry.coordinates[1], feature.geometry.coordinates[0]];
-      }));
-      map.fitBounds(bounds.pad(0.15), { maxZoom: 7 });
+      var byNumber = function (a, b) { return a - b; };
+      var lats = points.map(function (f) { return f.geometry.coordinates[1]; }).sort(byNumber);
+      var lons = points.map(function (f) { return f.geometry.coordinates[0]; }).sort(byNumber);
+      var bounds = window.L.latLngBounds(
+        [quantile(lats, 0.02), quantile(lons, 0.02)],
+        [quantile(lats, 0.98), quantile(lons, 0.98)]
+      );
+      map.fitBounds(bounds.pad(0.1), { maxZoom: 7 });
     }
 
     // Shared with map3d.js so both views use one fetch and one popup.
@@ -209,19 +256,20 @@
       points: null,
       labelFor: function (props) { return labelFor(props, layerName); },
       colorFor: function (props) { return colorFor(props, layerName); },
+      rankFor: function (props) { return rankFor(props, layerName); },
       popup: popup,
       // Leaflet measures its container on init; when it started hidden, re-measure on show.
-      show2d: function () { map.invalidateSize(); fitToPoints(); }
+      show2d: function () {
+        window.requestAnimationFrame(function () { map.invalidateSize(); fitToPoints(); });
+      }
     };
 
     function updateStatus(meta) {
       if (!status) return;
-      var parts = [];
-      if (meta.plottable !== undefined) parts.push(meta.plottable + " plottable");
-      if (meta.returned !== undefined) parts.push(meta.returned + " plotted");
-      if (meta.truncated) parts.push("truncated at " + meta.max_points);
-      if (meta.invalid_coords) parts.push(meta.invalid_coords + " invalid coordinates omitted");
-      status.textContent = parts.join(" · ");
+      var shown = (meta.returned || 0).toLocaleString();
+      status.textContent = meta.truncated
+        ? "the map shows the first " + shown + " of " + (meta.plottable || 0).toLocaleString() + "; narrow the filters to see the rest"
+        : shown + " on the map";
     }
 
     fetch(config.data_url, { headers: { "Accept": "application/json" } })
@@ -245,6 +293,14 @@
     document.querySelectorAll("#show-markers, #show-clusters, #show-heat, #colour-by").forEach(function (input) {
       input.addEventListener("change", render);
     });
+
+    if (window.matchMedia) {
+      window.matchMedia("(prefers-color-scheme: dark)").addEventListener("change", function () {
+        palette = null;
+        render();
+        document.dispatchEvent(new CustomEvent("chopcast:theme"));
+      });
+    }
 
     // Switching model reloads with that model's predictions (kept in the filter form).
     var modelSelect = document.getElementById("prediction-model");
