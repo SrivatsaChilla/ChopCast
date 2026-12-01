@@ -364,7 +364,7 @@ code.inline-code { background: var(--surface-2); padding: 1px 4px; border-radius
 .markdown h3 { margin: 18px 0 8px; font-family: var(--mono); font-size: .92rem; }
 .markdown ul, .markdown ol { padding-left: 20px; }
 .markdown li { margin: 3px 0; }
-.markdown blockquote { margin: 10px 0; padding: 8px 12px; border-left: 3px solid var(--border); color: var(--muted); }
+.markdown blockquote { margin: 10px 0; padding: 8px 12px; background: var(--surface-2); border-radius: 6px; color: var(--muted); }
 .markdown table { margin: 10px 0; }
 .markdown code { background: var(--surface-2); padding: 1px 4px; border-radius: 4px; font-size: .82rem; }
 .markdown pre { background: var(--surface-2); padding: 10px; border-radius: 6px; overflow-x: auto; }
