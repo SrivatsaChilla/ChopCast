@@ -99,10 +99,13 @@ def verdict(a: ModelSummary, b: ModelSummary, agree: Agreement | None) -> list[s
     params = (a.complexity.parameters, b.complexity.parameters)
     if all(params):
         big, small = (a, b) if params[0] > params[1] else (b, a)
-        lines.append(
-            f"{big.name} is far more complex: {_ratio(max(params), min(params))} "
-            f"the parameters of {small.name}."
-        )
+        if max(params) / min(params) < 2:
+            lines.append(f"Both are about the same size ({min(params):,} vs {max(params):,} parameters).")
+        else:
+            lines.append(
+                f"{big.name} is far more complex: {_ratio(max(params), min(params))} "
+                f"the parameters of {small.name}."
+            )
     return lines
 
 
