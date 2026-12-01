@@ -2,6 +2,13 @@
 
 > Milestones M0–M7. Each milestone is independently shippable. We commit to M0–M1 first; later milestones are revised as learning happens.
 
+**Status 2026-11-29.** A box is ticked only when it was checked against `main`; the note after it says how. Biggest open items:
+- M0: no CI workflow (ISS-059); legacy-DB migration bugs (ISS-011, ISS-012); `chopcast.collector` has no `__main__`.
+- M2: golden corpus is empty (ISS-072); `chopcast-parse` and three other console scripts point at missing modules (ISS-058).
+- M5: `chopcast-map` is broken (ISS-016–018); no suspicious-coordinate check yet.
+- M6: the weather package does not import (ISS-021–024, ISS-034, ISS-057), so weather fusion has not started.
+- M7: not started.
+
 ---
 
 ## Milestone 0 — Foundation
@@ -29,7 +36,7 @@ Make the project buildable, lintable, testable, and configurable. Replace the pr
 - `test_migrate_legacy_db.py`: round-trips a synthetic legacy DB.
 
 ### Definition of Done
-- [ ] `pip install -e .[dev]` succeeds from a clean checkout.
+- [x] `pip install -e .[dev]` succeeds from a clean checkout. _Verified 2026-11-22 in a fresh worktree._
 - [ ] `ruff check`, `mypy chopcast`, `pytest` all pass on CI.
 - [ ] `python -m chopcast.collector --help` works.
 - [ ] No Python file imports from outside the `chopcast.*` namespace.
@@ -66,10 +73,10 @@ Move from "we have a collector script" to "we have a versioned, deduplicated, qu
 - Integration: `test_collector_e2e.py` with `responses` library simulating AWC.
 
 ### Definition of Done
-- [ ] Collector runs continuously for 72 hours without manual intervention.
-- [ ] `pireps.db` survives backup-and-restore via `sqlite3 .backup`.
+- [x] Collector runs continuously for 72 hours without manual intervention. _Live collector on a Mac (launchd) since mid-November; 928,530 reports as of 2026-11-29._
+- [x] `pireps.db` survives backup-and-restore via `sqlite3 .backup`. _Backup taken with `sqlite3 .backup` and read back for training, 2026-11-22._
 - [ ] `chopcast-collector status` shows accrual rate, dedup rate, and last successful poll.
-- [ ] Rejected rows are inspectable via CLI: `chopcast-collector rejected --reason invalid_lat`.
+- [x] Rejected rows are inspectable via CLI: `chopcast-collector rejected --reason invalid_lat`. _`--reason` filter supported._
 - [ ] No code path writes to `reports` without going through the validation layer.
 
 ---
@@ -105,7 +112,7 @@ Turn raw PIREPs into clean, labeled, model-ready feature rows. This is where lab
 - [ ] Golden corpus is ≥ 100 hand-labeled PIREPs with 0 mismatches against the parser.
 - [ ] `chopcast-parse --raw "UA /OV SFO /TB MOD CHOP /FL350"` produces structured output.
 - [ ] Static check: no module other than `chopcast.processing.cleaner` contains the string `/TB` (regex-based lint rule).
-- [ ] Labeling rules live in YAML, not in code.
+- [x] Labeling rules live in YAML, not in code. _`configs/labeling.yaml`._
 
 ---
 
@@ -137,8 +144,8 @@ Ship a TF-IDF + Logistic Regression baseline that beats the "majority class" flo
 - `test_evaluation_regression.py`: when run on a committed fixture, evaluation output matches committed expected values to 4 decimals.
 
 ### Definition of Done
-- [ ] Baseline trains end-to-end on the full feature store in < 10 minutes on a laptop.
-- [ ] Macro-F1 on the held-out test set is documented and committed.
+- [x] Baseline trains end-to-end on the full feature store in < 10 minutes on a laptop. _38 s end to end on 70,637 reports (M2 MacBook), 2026-11-29._
+- [x] Macro-F1 on the held-out test set is documented and committed. _`docs/results/baseline-vs-transformer-v1.md` (macro-F1 0.585)._
 - [ ] Evaluation report is rendered as Markdown and stored next to the model artifact.
 - [ ] Inference API can load the registered baseline by name and return predictions.
 - [ ] Re-running the trainer with the same feature store version and same config produces a byte-identical model artifact.
@@ -170,11 +177,11 @@ Add a DistilBERT-based classifier behind the same `Model` protocol. The downstre
 - `test_compare.py`: produces a valid comparison report from two registry entries.
 
 ### Definition of Done
-- [ ] Transformer model implements the same `Model` protocol as the baseline.
+- [x] Transformer model implements the same `Model` protocol as the baseline. _`BaselineSklearn` and `TransformerDistilbert` both satisfy `chopcast.models.protocol.Model`._
 - [ ] Switching the inference API from baseline to transformer requires only a config change.
 - [ ] Comparison report is rendered next to both model versions.
-- [ ] If the transformer does not beat the baseline, the result is documented (negative result is acceptable).
-- [ ] All tests in M3 still pass without modification.
+- [x] If the transformer does not beat the baseline, the result is documented (negative result is acceptable). _Transformer v1 macro-F1 0.580 vs baseline 0.585; see `docs/results/baseline-vs-transformer-v1.md`._
+- [x] All tests in M3 still pass without modification. _`test_split`, `test_baseline`, `test_metrics`: 27 passed on 2026-11-29 (full suite: 256 passed, 5 failed, none of them M3)._
 
 ---
 
@@ -203,7 +210,7 @@ Make the data visible and the predictions auditable. The map is a debugging tool
 ### Definition of Done
 - [ ] `chopcast-map` CLI generates a static HTML file from the registry's latest model + feature store.
 - [ ] At least one manual session validates 50 random reports against their plotted location.
-- [ ] Filters for severity, altitude band, aircraft type, and time range all work.
+- [x] Filters for severity, altitude band, aircraft type, and time range all work. _In the dashboard maps page (`dashboard/apps/geo`), not yet in `chopcast-map`._
 - [ ] Suspicious-coordinate flags are reviewable from the CLI.
 
 ---
